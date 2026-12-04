@@ -27,11 +27,33 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 | Peace sign          | Next model                                  |
 | Two hands           | Zoom                                        |
 
-Keys: `1`–`4` jump to a model, `←` `→` previous/next, `T` guided tour, `M` sound on/off, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back.
+### Mouse, trackpad and touch (like a map)
 
-No camera? Everything also works with the mouse: drag to rotate, click a part to pull it out, and use the explode slider. Deep links: `?mode=mouse&model=4&explode=1`.
+| Input                                    | Action                                   |
+| ---------------------------------------- | ---------------------------------------- |
+| Drag                                     | Move the view                            |
+| Right-drag, or Ctrl/Shift + drag         | Rotate and tilt                          |
+| Wheel or trackpad pinch                  | Zoom towards the cursor                  |
+| Double-click / Shift + double-click      | Zoom in / out on that point              |
+| One finger / two fingers (touch screens) | Move / zoom and rotate                   |
+| Click a part                             | Pull it out (click again to put it back) |
+| `+` `−` and the compass button           | Zoom and reset the view                  |
 
-The sound (an ambient drone, chimes and whooshes) is synthesized with the Web Audio API, so there are no audio files to download.
+Keys: `1`–`4` jump to a model, arrows pan (`Shift` + arrows rotate), `+` `−` zoom, `T` guided tour, `M` recitation, `C` captions, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back. Deep links: `?mode=mouse&model=4&explode=1`.
+
+### Quran recitation and captions
+
+Turning on **Quran recitation** plays verses that speak about the model on screen, recited by Mishary Alafasy. For example, it plays _"all [heavenly bodies] in an orbit are swimming"_ (21:33) for the Solar System, _"We are [its] expander"_ (51:47) for the Milky Way, and _"made the sun a burning lamp"_ (71:16) for the Sun. Switching models switches the verses.
+
+**CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. The translation language is chosen from where the visitor is:
+
+1. `?country=XX` in the URL, for testing (for example `?country=TN` gives French and `?country=SA` gives Arabic only).
+2. A tiny [Netlify Edge Function](netlify/edge-functions/geo.ts), `/api/geo`, which returns only the visitor's country code from Netlify's free geolocation.
+3. The browser's time zone, then the region in the browser language (used in local development).
+
+Languages: Arabic, English, French (also used for the Maghreb), German, Spanish, Turkish, Urdu and Indonesian. A language picked by hand is saved and always wins over detection.
+
+Verse text, translations and audio come from the free [alquran.cloud](https://alquran.cloud) API. They are fetched only after recitation is turned on, never typed into the code.
 
 ## How it works
 
@@ -46,7 +68,7 @@ Webcam ─► MediaPipe HandLandmarker ─► @palmorrery/gesture-engine ─► 
   - **Rule-based classifier** with **hysteresis** for pinch, so it doesn't flicker at the threshold.
   - **Debouncing.** A gesture must be held for 120 ms before it counts.
   - **One Euro filter** (Casiez et al., CHI 2012). It removes jitter when your hand is still and adds very little lag when it moves.
-- **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests at runtime.
+- **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests unless you turn on the recitation.
 
 ## Run it locally
 
