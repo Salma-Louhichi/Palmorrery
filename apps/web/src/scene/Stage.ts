@@ -1,0 +1,435 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { createStarfield } from './particles';
+import { damp, type Model, type Part } from './models/types';
+
+const MAX_TILT = 0.9;
+const FADE_SPEED = 3;
+
+interface PullState {
+  /** 0 = in place, 1 = fully pulled out. */
+  amount: number;
+  target: 0 | 1;
+  /** Where the part's centre should go when fully pulled out (world space). */
+  world: THREE.Vector3;
+  /** Scale when fully pulled out. */
+  scale: number;
+}
+
+interface Pulled {
+  id: string;
+  x: number;
+  y: number;
+  depth: number;
+}
+
+export interface StageEvents {
+  onSelect(part: Part | null): void;
+  onModelChange(model: Model, index: number): void;
+}
+
+export interface ScreenCircle {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/**
+ * Owns the renderer, camera, labels and the models.
+ * Gesture, mouse and keyboard input all go through this small API:
+ * explode, rotate, zoom, select, pull out, switch model.
+ */
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly controls: OrbitControls;
+  private readonly scene = new THREE.Scene();
+  private readonly pivot = new THREE.Group();
+  private readonly starfield = createStarfield();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
+
+  private index = 0;
+  private fade = 1;
+  private leaving: Array<{ model: Model; fade: number }> = [];
+
+  private explode = 0;
+  private explodeTarget = 0;
+  private yaw = 0;
+  private yawTarget = 0;
+  private tilt = 0;
+  private tiltTarget = 0;
+
+  private selectedId: string | null = null;
+  private readonly partScale = new Map<string, number>();
+  private readonly pulls = new Map<string, PullState>();
+  private pulled: Pulled | null = null;
+  private readonly labels = new Map<string, HTMLButtonElement>();
+  private labelsVisible = true;
+
+  private camTween: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly labelLayer: HTMLElement,
+    readonly models: readonly Model[],
+    private readonly events: StageEvents,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setClearColor(0x000000, 0);
+
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.enablePan = false;
+
+    this.scene.add(this.starfield, this.pivot);
+    this.resize();
+    this.enterModel(0, true);
+  }
+
+  // ---- Models -------------------------------------------------------------
+
+  get model(): Model {
+    const m = this.models[this.index];
+    if (!m) throw new Error('No model');
+    return m;
+  }
+
+  get modelIndex(): number {
+    return this.index;
+  }
+
+  setModel(index: number): void {
+    const next = ((index % this.models.length) + this.models.length) % this.models.length;
+    if (next === this.index) return;
+    this.leaving.push({ model: this.model, fade: this.fade });
+    this.enterModel(next, false);
+  }
+
+  nextModel(step = 1): void {
+    this.setModel(this.index + step);
+  }
+
+  private enterModel(index: number, instant: boolean): void {
+    this.index = index;
+    const model = this.model;
+    this.leaving = this.leaving.filter((l) => l.model !== model);
+    this.pivot.add(model.root);
+    this.fade = instant ? 1 : 0;
+    this.applyFade(model, this.fade);
+
+    this.pulls.clear();
+    this.pulled = null;
+    this.partScale.clear();
+    this.selectedId = null;
+    this.explode = this.explodeTarget = model.defaultExplode;
+    this.yaw = this.yawTarget = 0;
+    this.tilt = this.tiltTarget = 0;
+
+    const { distance, elevation } = model.view;
+    this.controls.minDistance = distance * 0.3;
+    this.controls.maxDistance = distance * 3;
+    const to = new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance);
+    this.controls.target.set(0, 0, 0);
+    if (instant) this.camera.position.copy(to);
+    else this.camTween = { from: this.camera.position.clone(), to, t: 0 };
+
+    this.buildLabels();
+    this.events.onSelect(null);
+    this.events.onModelChange(model, index);
+  }
+
+  private applyFade(model: Model, fade: number): void {
+    for (const m of model.materials) {
+      const u = m.uniforms.uFade;
+      if (u) u.value = fade;
+    }
+    for (const s of model.sprites) s.material.opacity = s.opacity * fade;
+  }
+
+  // ---- View ---------------------------------------------------------------
+
+  get explodeAmount(): number {
+    return this.explode;
+  }
+
+  setExplodeTarget(value: number): void {
+    this.explodeTarget = THREE.MathUtils.clamp(value, 0, 1);
+  }
+
+  rotateBy(dYaw: number, dTilt: number): void {
+    this.yawTarget += dYaw;
+    this.tiltTarget = THREE.MathUtils.clamp(this.tiltTarget + dTilt, -MAX_TILT, MAX_TILT);
+  }
+
+  get cameraDistance(): number {
+    return this.camera.position.distanceTo(this.controls.target);
+  }
+
+  setCameraDistance(distance: number): void {
+    this.camTween = null;
+    const d = THREE.MathUtils.clamp(distance, this.controls.minDistance, this.controls.maxDistance);
+    this.v1.copy(this.camera.position).sub(this.controls.target).setLength(d);
+    this.camera.position.copy(this.controls.target).add(this.v1);
+  }
+
+  resetView(): void {
+    const model = this.model;
+    this.yawTarget = 0;
+    this.tiltTarget = 0;
+    this.release();
+    this.setExplodeTarget(model.defaultExplode);
+    const { distance, elevation } = model.view;
+    this.controls.target.set(0, 0, 0);
+    this.camTween = {
+      from: this.camera.position.clone(),
+      to: new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance),
+      t: 0,
+    };
+  }
+
+  toggleLabels(): boolean {
+    this.labelsVisible = !this.labelsVisible;
+    this.labelLayer.classList.toggle('labels-off', !this.labelsVisible);
+    return this.labelsVisible;
+  }
+
+  // ---- Selection & pull-out ----------------------------------------------
+
+  get selected(): string | null {
+    return this.selectedId;
+  }
+
+  get pulledId(): string | null {
+    return this.pulled?.id ?? null;
+  }
+
+  part(id: string | null): Part | null {
+    return this.model.parts.find((p) => p.id === id) ?? null;
+  }
+
+  select(id: string | null): void {
+    if (id === this.selectedId) return;
+    this.selectedId = id;
+    for (const [pid, label] of this.labels) label.classList.toggle('active', pid === id);
+    this.events.onSelect(this.part(id));
+  }
+
+  /** Pulls a part out towards the camera at screen point (x, y). Call again to move it. */
+  pullOut(id: string, x: number, y: number): void {
+    const part = this.part(id);
+    if (!part) return;
+    if (this.pulled && this.pulled.id !== id) this.release();
+    if (!this.pulled) this.pulled = { id, x, y, depth: this.cameraDistance * 0.55 };
+    this.pulled.x = x;
+    this.pulled.y = y;
+
+    let rec = this.pulls.get(id);
+    if (!rec) {
+      rec = { amount: 0, target: 1, world: new THREE.Vector3(), scale: 1 };
+      this.pulls.set(id, rec);
+    }
+    rec.target = 1;
+    const depth = this.pulled.depth;
+    const desired = depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.22;
+    part.object.parent?.getWorldScale(this.v2);
+    rec.scale = THREE.MathUtils.clamp(desired / (part.radius * this.v2.x), 1, 6);
+    this.select(id);
+  }
+
+  /** Sends the pulled-out part back to its place. */
+  release(): void {
+    if (!this.pulled) return;
+    const rec = this.pulls.get(this.pulled.id);
+    if (rec) rec.target = 0;
+    this.pulled = null;
+  }
+
+  /** Click behaviour: pull a part out, or put it back if it is already out. */
+  togglePull(id: string, x: number, y: number): void {
+    if (this.pulled?.id === id) this.release();
+    else this.pullOut(id, x, y);
+  }
+
+  /** Where a part is on screen: centre and radius in CSS pixels, or null if behind the camera. */
+  screenCircle(part: Part): ScreenCircle | null {
+    const world = part.object.localToWorld(this.v1.copy(part.center));
+    part.object.getWorldScale(this.v2);
+    const worldRadius = part.radius * this.v2.x;
+    const right = this.v2
+      .setFromMatrixColumn(this.camera.matrixWorld, 0)
+      .multiplyScalar(worldRadius);
+    const edge = right.add(world);
+    const p = world.project(this.camera);
+    if (p.z > 1) return null;
+    const x = (p.x * 0.5 + 0.5) * innerWidth;
+    const y = (-p.y * 0.5 + 0.5) * innerHeight;
+    const e = edge.project(this.camera);
+    const ex = (e.x * 0.5 + 0.5) * innerWidth;
+    const ey = (-e.y * 0.5 + 0.5) * innerHeight;
+    return { x, y, r: Math.max(6, Math.hypot(ex - x, ey - y)) };
+  }
+
+  /**
+   * The part under a screen point. When several overlap (nested layers, a planet in front of
+   * the Sun) the smallest one wins, which is the one the user is most likely aiming at.
+   */
+  partAt(x: number, y: number, slackPx = 14): string | null {
+    let best: { id: string; r: number } | null = null;
+    let nearest: { id: string; d: number } | null = null;
+    for (const part of this.model.parts) {
+      const c = this.screenCircle(part);
+      if (!c) continue;
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d <= c.r + slackPx && (!best || c.r < best.r)) best = { id: part.id, r: c.r };
+      const edge = d - c.r;
+      if (!nearest || edge < nearest.d) nearest = { id: part.id, d: edge };
+    }
+    if (best) return best.id;
+    return nearest && nearest.d < 40 ? nearest.id : null;
+  }
+
+  // ---- Frame --------------------------------------------------------------
+
+  resize(): void {
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+    const pr = Math.min(window.devicePixelRatio, 2);
+    const all = [
+      ...this.models.flatMap((m) => m.materials),
+      this.starfield.material as THREE.ShaderMaterial,
+    ];
+    for (const m of all) {
+      const u = m.uniforms.uPixelRatio;
+      if (u) u.value = pr;
+    }
+  }
+
+  update(dt: number, time: number, simDays: number): void {
+    const model = this.model;
+
+    this.explode = damp(this.explode, this.explodeTarget, 6, dt);
+    this.yaw = damp(this.yaw, this.yawTarget, 8, dt);
+    this.tilt = damp(this.tilt, this.tiltTarget, 8, dt);
+    this.pivot.rotation.set(this.tilt, this.yaw, 0);
+
+    model.update({ dt, time, explode: this.explode, simDays });
+
+    if (this.camTween) {
+      const tw = this.camTween;
+      tw.t = Math.min(1, tw.t + dt / 1.2);
+      const k = tw.t < 0.5 ? 2 * tw.t * tw.t : 1 - (-2 * tw.t + 2) ** 2 / 2;
+      this.camera.position.lerpVectors(tw.from, tw.to, k);
+      if (tw.t >= 1) this.camTween = null;
+    }
+    this.controls.update();
+    this.camera.updateMatrixWorld();
+    this.pivot.updateMatrixWorld(true);
+
+    this.applyPulls(model, dt);
+
+    // Fades between models.
+    this.fade = Math.min(1, this.fade + dt * FADE_SPEED);
+    this.applyFade(model, this.fade);
+    this.leaving = this.leaving.filter((l) => {
+      l.fade -= dt * FADE_SPEED;
+      this.applyFade(l.model, Math.max(0, l.fade));
+      if (l.fade > 0) return true;
+      this.pivot.remove(l.model.root);
+      return false;
+    });
+
+    const starTime = (this.starfield.material as THREE.ShaderMaterial).uniforms.uTime;
+    if (starTime) starTime.value = time;
+    for (const m of [model, ...this.leaving.map((l) => l.model)]) {
+      for (const mat of m.materials) {
+        const u = mat.uniforms.uTime;
+        if (u) u.value = time;
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabels();
+  }
+
+  private applyPulls(model: Model, dt: number): void {
+    const ndc = new THREE.Vector2();
+    for (const part of model.parts) {
+      const boost = part.id === this.selectedId ? 1.2 : 1;
+      const base = damp(this.partScale.get(part.id) ?? 1, boost, 8, dt);
+      this.partScale.set(part.id, base);
+
+      const rec = this.pulls.get(part.id);
+      if (!rec) {
+        part.object.scale.setScalar(base);
+        continue;
+      }
+      rec.amount = damp(rec.amount, rec.target, 7, dt);
+      if (rec.target === 0 && rec.amount < 0.002) {
+        this.pulls.delete(part.id);
+        part.object.scale.setScalar(base);
+        continue;
+      }
+      if (this.pulled?.id === part.id) {
+        ndc.set((this.pulled.x / innerWidth) * 2 - 1, -(this.pulled.y / innerHeight) * 2 + 1);
+        this.raycaster.setFromCamera(ndc, this.camera);
+        this.raycaster.ray.at(this.pulled.depth, rec.world);
+      }
+      const parent = part.object.parent;
+      if (!parent) continue;
+      const target = parent.worldToLocal(this.v1.copy(rec.world));
+      target.addScaledVector(part.center, -rec.scale);
+      part.object.position.lerp(target, rec.amount);
+      part.object.scale.setScalar(THREE.MathUtils.lerp(base, rec.scale, rec.amount));
+    }
+  }
+
+  // ---- Labels -------------------------------------------------------------
+
+  private buildLabels(): void {
+    this.labelLayer.replaceChildren();
+    this.labels.clear();
+    for (const part of this.model.parts) {
+      const label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'label';
+      label.textContent = part.name;
+      label.addEventListener('click', () => {
+        const c = this.screenCircle(part);
+        this.togglePull(part.id, c?.x ?? innerWidth / 2, c?.y ?? innerHeight / 2);
+      });
+      this.labelLayer.append(label);
+      this.labels.set(part.id, label);
+    }
+  }
+
+  private updateLabels(): void {
+    for (const part of this.model.parts) {
+      const label = this.labels.get(part.id);
+      if (!label) continue;
+      const c = this.screenCircle(part);
+      if (!c) {
+        label.style.visibility = 'hidden';
+        continue;
+      }
+      label.style.visibility = 'visible';
+      label.style.opacity = String(this.fade);
+      const a = THREE.MathUtils.degToRad(part.labelAngle ?? 0);
+      const dx = Math.cos(a);
+      const dy = -Math.sin(a);
+      const x = c.x + dx * (c.r + 8);
+      const y = c.y + dy * (c.r + 8);
+      const shiftX = dx < -0.3 ? '-100%' : dx > 0.3 ? '0%' : '-50%';
+      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shiftX}, -50%)`;
+    }
+  }
+}

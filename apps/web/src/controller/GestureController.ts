@@ -1,4 +1,5 @@
-import type { Gesture, GestureState } from '@palmorrery/gesture-engine';
+import type { Gesture, GestureState, Vec3 } from '@palmorrery/gesture-engine';
+import type { ScreenPoint } from '../tracking/coverMap';
 
 /** What the controller is allowed to do to the scene. Keeps it testable without WebGL. */
 export interface SceneActions {
@@ -6,58 +7,53 @@ export interface SceneActions {
   rotateBy(dYaw: number, dTilt: number): void;
   readonly cameraDistance: number;
   setCameraDistance(distance: number): void;
-  nearestOnScreen(x: number, y: number, maxPx: number): string | null;
+  /** Part under a screen point, or null. */
+  partAt(x: number, y: number): string | null;
   select(id: string | null): void;
-  togglePlay(): void;
+  /** Pull a part out towards the camera at a screen point (call again to move it). */
+  pullOut(id: string, x: number, y: number): void;
+  release(): void;
+  nextModel(): void;
 }
 
-export interface Viewport {
-  width: number;
-  height: number;
-}
+export type CursorMode = 'hidden' | 'point' | 'pinch';
 
 export interface CursorState {
-  visible: boolean;
+  mode: CursorMode;
   x: number;
   y: number;
-  pinching: boolean;
 }
 
 export interface ControllerTuning {
-  /** Openness range mapped to orbit spread 0→1. */
+  /** Openness range mapped to exploded view 0→1. */
   opennessRange: [number, number];
   /** Ignore hand tilt below this angle (radians). */
   rollDeadzone: number;
   /** Spin speed per radian of tilt beyond the deadzone (rad/s). */
   rollSpeed: number;
-  /** Rotation per unit of normalized hand movement while pinching. */
-  dragYaw: number;
-  dragTilt: number;
-  /** Cursor gain around the image centre (hands rarely reach the frame edges). */
-  cursorGain: number;
-  /** How close (px) the fingertip must be to a body to select it. */
-  pointRadiusPx: number;
 }
 
 export const DEFAULT_TUNING: ControllerTuning = {
   opennessRange: [0.3, 0.9],
   rollDeadzone: 0.3,
   rollSpeed: 1.6,
-  dragYaw: 5,
-  dragTilt: 3,
-  cursorGain: 1.5,
-  pointRadiusPx: 90,
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**
  * Maps gesture state to scene actions.
- * The camera image is not mirrored, so x is flipped to match what the user sees.
+ *
+ * - open hand: openness drives the exploded view; tilting it spins the model
+ * - fist: assemble (explode → 0)
+ * - point: select the part under the index fingertip
+ * - pinch: grab the part under the pinch and pull it out; it follows the pinch until released
+ * - peace: next model
+ * - two hands: zoom
  */
 export class GestureController {
   private prevGesture: Gesture = 'none';
-  private pinchAnchor: { x: number; y: number } | null = null;
+  private grabbed: string | null = null;
   private zoomAnchor: { handDistance: number; cameraDistance: number } | null = null;
 
   constructor(
@@ -65,27 +61,19 @@ export class GestureController {
     private readonly tuning: ControllerTuning = DEFAULT_TUNING,
   ) {}
 
-  update(state: GestureState | null, dt: number, viewport: Viewport): CursorState {
+  update(state: GestureState | null, dt: number, toScreen: (p: Vec3) => ScreenPoint): CursorState {
     const t = this.tuning;
     const hand = state?.primary;
     if (!state || !hand) {
+      this.endGrab();
       this.prevGesture = 'none';
-      this.pinchAnchor = null;
       this.zoomAnchor = null;
-      return { visible: false, x: 0, y: 0, pinching: false };
+      return { mode: 'hidden', x: 0, y: 0 };
     }
 
-    const mirrorX = (x: number) => 1 - x;
-    const gain = (v: number) => clamp(0.5 + (v - 0.5) * t.cursorGain, 0, 1);
-    const cursor: CursorState = {
-      visible: true,
-      x: gain(mirrorX(hand.indexTip.x)) * viewport.width,
-      y: gain(hand.indexTip.y) * viewport.height,
-      pinching: hand.gesture === 'pinch',
-    };
-
-    // Two hands: zoom. Hands apart = closer camera.
+    // Two hands: zoom. Moving the hands apart brings the camera closer.
     if (state.twoHandDistance !== null) {
+      this.endGrab();
       if (!this.zoomAnchor) {
         this.zoomAnchor = {
           handDistance: state.twoHandDistance,
@@ -95,13 +83,15 @@ export class GestureController {
       const ratio = this.zoomAnchor.handDistance / Math.max(state.twoHandDistance, 1e-3);
       this.scene.setCameraDistance(this.zoomAnchor.cameraDistance * ratio);
       this.prevGesture = hand.gesture;
-      this.pinchAnchor = null;
-      return { ...cursor, visible: false };
+      return { mode: 'hidden', x: 0, y: 0 };
     }
     this.zoomAnchor = null;
 
     const gesture = hand.gesture;
-    if (gesture !== 'pinch') this.pinchAnchor = null;
+    const started = gesture !== this.prevGesture;
+    let cursor: CursorState = { mode: 'hidden', x: 0, y: 0 };
+
+    if (gesture !== 'pinch') this.endGrab();
 
     switch (gesture) {
       case 'open':
@@ -117,28 +107,35 @@ export class GestureController {
       case 'fist':
         this.scene.setExplodeTarget(0);
         break;
-      case 'pinch': {
-        const p = { x: mirrorX(hand.palmCenter.x), y: hand.palmCenter.y };
-        if (this.pinchAnchor) {
-          this.scene.rotateBy(
-            (p.x - this.pinchAnchor.x) * t.dragYaw,
-            (p.y - this.pinchAnchor.y) * t.dragTilt,
-          );
-        }
-        this.pinchAnchor = p;
-        break;
-      }
       case 'point': {
-        const id = this.scene.nearestOnScreen(cursor.x, cursor.y, t.pointRadiusPx);
+        const p = toScreen(hand.indexTip);
+        cursor = { mode: 'point', ...p };
+        const id = this.scene.partAt(p.x, p.y);
         if (id) this.scene.select(id);
         break;
       }
+      case 'pinch': {
+        const p = toScreen(hand.pinchPoint);
+        cursor = { mode: 'pinch', ...p };
+        if (started) {
+          const id = this.scene.partAt(p.x, p.y);
+          if (id) this.grabbed = id;
+        }
+        if (this.grabbed) this.scene.pullOut(this.grabbed, p.x, p.y);
+        break;
+      }
       case 'peace':
-        if (this.prevGesture !== 'peace') this.scene.togglePlay();
+        if (started) this.scene.nextModel();
         break;
     }
 
     this.prevGesture = gesture;
     return cursor;
+  }
+
+  private endGrab(): void {
+    if (!this.grabbed) return;
+    this.grabbed = null;
+    this.scene.release();
   }
 }
