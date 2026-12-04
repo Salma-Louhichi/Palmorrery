@@ -1,8 +1,18 @@
-import '@fontsource-variable/nunito';
+import '@fontsource-variable/fraunces/wght.css';
+import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource-variable/space-grotesk/wght.css';
+import '@fontsource/amiri-quran/arabic-400.css';
 import './style.css';
 import { GestureEngine, type GestureState } from '@palmorrery/gesture-engine';
-import { Sound } from './audio/Sound';
+import { Recitation } from './audio/Recitation';
 import { GestureController } from './controller/GestureController';
+import {
+  detectCountry,
+  detectedNotice,
+  isCaptionLang,
+  langForCountry,
+  type CaptionLang,
+} from './i18n/locale';
 import { daysSinceJ2000 } from './scene/bodies';
 import { createGalaxy } from './scene/models/galaxy';
 import { createEarthInterior, createSunInterior } from './scene/models/layered';
@@ -18,6 +28,25 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 
 const J2000_MS = Date.UTC(2000, 0, 1, 12);
 const DAY_MS = 86_400_000;
+const STORE_LANG = 'palmorrery.captions.lang';
+const STORE_CC = 'palmorrery.captions.on';
+
+const store = {
+  get: (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
+  },
+};
 
 // ---- State ----------------------------------------------------------------
 
@@ -26,29 +55,47 @@ let simDays = daysSinceJ2000(new Date());
 let tracker: HandTracker | null = null;
 let gestureState: GestureState | null = null;
 let tour: Tour | null = null;
+let recitationPlaying = false;
+/** Set when the caption language came from location detection, for the one-time notice. */
+let detected: { country: string; lang: CaptionLang } | null = null;
 
 const hud = new Hud();
-const sound = new Sound();
 const engine = new GestureEngine();
 const handOverlay = new HandOverlay($('hand'));
 const video = $<HTMLVideoElement>('video');
 
-const stage = new Stage(
-  $('scene'),
-  $('labels'),
-  [createSolarSystem(), createGalaxy(), createEarthInterior(), createSunInterior()],
+const storedLang = store.get(STORE_LANG);
+let captionLang: CaptionLang = isCaptionLang(storedLang) ? storedLang : 'en';
+
+const recitation = new Recitation(
+  new Audio(),
   {
-    onSelect(part) {
-      hud.showPart(part, tracker !== null);
-      if (part) sound.chime(stage.model.parts.indexOf(part));
+    onVerse: (verse) => hud.setVerse(verse),
+    onPlaying: (on) => {
+      recitationPlaying = on;
+      hud.setRecitation(recitation.enabled, on);
     },
-    onModelChange(model) {
-      tour?.stop();
-      hud.setModel(model);
-      sound.whoosh();
+    onError: (message) => {
+      hud.setRecitation(false, false);
+      hud.showNotice(message);
     },
   },
+  captionLang,
 );
+
+const models = [createSolarSystem(), createGalaxy(), createEarthInterior(), createSunInterior()];
+hud.setModels(models, (i) => stage.setModel(i));
+
+const stage: Stage = new Stage($('scene'), $('labels'), models, {
+  onSelect(part) {
+    hud.showPart(part, tracker !== null);
+  },
+  onModelChange(model, index) {
+    tour?.stop();
+    hud.setModel(model, index);
+    recitation.setModel(model.id);
+  },
+});
 tour = new Tour(stage, (active, step, total) => hud.setTour(active, step, total));
 
 const togglePlay = () => {
@@ -56,7 +103,65 @@ const togglePlay = () => {
   hud.setPlaying(playing);
 };
 
-const toggleSound = async () => hud.setSound(await sound.toggle());
+// ---- Recitation and captions ----------------------------------------------
+
+const setCaptionLang = (lang: CaptionLang) => {
+  captionLang = lang;
+  hud.setCaptionLang(lang);
+  recitation.setLang(lang);
+};
+
+const toggleRecitation = async () => {
+  hud.setRecitation(!recitation.enabled, recitationPlaying);
+  const on = await recitation.toggle();
+  hud.setRecitation(on, on && recitationPlaying);
+};
+
+const toggleCaptions = () => {
+  const on = hud.ccButton.getAttribute('aria-pressed') !== 'true';
+  hud.setCaptionsOn(on);
+  store.set(STORE_CC, String(on));
+  if (on && detected) {
+    hud.showNotice(detectedNotice(detected.lang, detected.country));
+    detected = null;
+  }
+};
+
+hud.setCaptionLang(captionLang);
+hud.setCaptionsOn(store.get(STORE_CC) !== 'false');
+hud.setRecitation(false, false);
+
+// The visitor's own choice wins; `?country=` (for testing) overrides it on purpose.
+const countryParam = new URLSearchParams(location.search).has('country');
+if (!isCaptionLang(storedLang) || countryParam) {
+  void detectCountry({
+    search: location.search,
+    fetchGeo: async () => {
+      const res = await fetch('/api/geo', { signal: AbortSignal.timeout(2500) });
+      if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null;
+      return res.json();
+    },
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    languages: navigator.languages,
+  }).then((found) => {
+    if (!found) return;
+    const lang = langForCountry(found.code);
+    setCaptionLang(lang);
+    if (lang !== 'en') detected = { country: found.code, lang };
+  });
+}
+
+hud.soundButton.addEventListener('click', () => void toggleRecitation());
+hud.ccButton.addEventListener('click', toggleCaptions);
+hud.ccLang.addEventListener('change', () => {
+  const lang = hud.ccLang.value;
+  if (!isCaptionLang(lang)) return;
+  store.set(STORE_LANG, lang);
+  detected = null;
+  setCaptionLang(lang);
+});
+
+// ---- Gesture controller ---------------------------------------------------
 
 const controller = new GestureController({
   setExplodeTarget: (v) => stage.setExplodeTarget(v),
@@ -85,7 +190,6 @@ startCamera.addEventListener('click', async () => {
   startCamera.disabled = true;
   startCamera.textContent = 'Loading hand tracking…';
   introError.hidden = true;
-  void sound.setEnabled(true).then((on) => hud.setSound(on));
   try {
     // Loaded on demand so mouse-only visitors never download MediaPipe.
     const { HandTracker } = await import('./tracking/HandTracker');
@@ -105,10 +209,7 @@ startCamera.addEventListener('click', async () => {
   }
 });
 
-$('start-mouse').addEventListener('click', () => {
-  intro.hidden = true;
-  void sound.setEnabled(true).then((on) => hud.setSound(on));
-});
+$('start-mouse').addEventListener('click', () => (intro.hidden = true));
 
 // Deep links: `?mode=mouse` skips the intro, `?model=1..4` opens a model, `?explode=0..1`.
 const params = new URLSearchParams(location.search);
@@ -118,51 +219,93 @@ if (Number.isInteger(modelParam) && modelParam >= 1) stage.setModel(modelParam -
 const explodeParam = params.get('explode');
 if (explodeParam !== null) stage.setExplodeTarget(Number(explodeParam));
 
-// ---- Mouse & keyboard -----------------------------------------------------
+// ---- Mouse, touch and keyboard (map-style) --------------------------------
 
 hud.explodeInput.addEventListener('input', () => {
   stage.setExplodeTarget(Number(hud.explodeInput.value));
 });
 hud.playButton.addEventListener('click', togglePlay);
-hud.prevButton.addEventListener('click', () => stage.nextModel(-1));
-hud.nextButton.addEventListener('click', () => stage.nextModel(1));
 hud.tourButton.addEventListener('click', () => tour?.toggle());
-hud.soundButton.addEventListener('click', () => void toggleSound());
+hud.zoomIn.addEventListener('click', () => stage.zoomBy(0.7));
+hud.zoomOut.addEventListener('click', () => stage.zoomBy(1 / 0.7));
+hud.resetView.addEventListener('click', () => stage.resetView());
 
 const canvas = $<HTMLCanvasElement>('scene');
 let downAt: { x: number; y: number } | null = null;
+let clickTimer: ReturnType<typeof setTimeout> | null = null;
+
 canvas.addEventListener('pointerdown', (e) => (downAt = { x: e.clientX, y: e.clientY }));
 canvas.addEventListener('pointerup', (e) => {
-  // A click (not a drag) pulls out the part under the pointer, or puts everything back.
-  if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
-    const id = stage.partAt(e.clientX, e.clientY);
-    if (id) stage.togglePull(id, e.clientX, e.clientY);
+  const isClick =
+    e.button === 0 && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5;
+  downAt = null;
+  if (!isClick) return;
+  // Wait a moment so a double-click zooms instead of pulling a part out twice.
+  const { clientX: x, clientY: y } = e;
+  if (clickTimer) clearTimeout(clickTimer);
+  clickTimer = setTimeout(() => {
+    clickTimer = null;
+    const id = stage.partAt(x, y);
+    if (id) stage.togglePull(id, x, y);
     else {
       stage.release();
       stage.select(null);
     }
-  }
-  downAt = null;
+  }, 240);
+});
+canvas.addEventListener('dblclick', (e) => {
+  if (clickTimer) clearTimeout(clickTimer);
+  clickTimer = null;
+  // Double-click zooms in on that point; Shift + double-click zooms out.
+  stage.zoomAt(e.clientX, e.clientY, e.shiftKey ? 2 : 0.5);
 });
 
+const PAN_STEP = 80;
+const ROTATE_STEP = 0.18;
+
 addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const n = Number(e.key);
   if (Number.isInteger(n) && n >= 1 && n <= stage.models.length) {
     stage.setModel(n - 1);
     return;
   }
   switch (e.key) {
-    case ' ':
-      if (e.target instanceof HTMLButtonElement) return;
-      e.preventDefault();
-      togglePlay();
+    case 'ArrowLeft':
+      if (e.shiftKey) stage.rotateBy(-ROTATE_STEP, 0);
+      else stage.panBy(-PAN_STEP, 0);
       break;
     case 'ArrowRight':
+      if (e.shiftKey) stage.rotateBy(ROTATE_STEP, 0);
+      else stage.panBy(PAN_STEP, 0);
+      break;
+    case 'ArrowUp':
+      if (e.shiftKey) stage.rotateBy(0, -ROTATE_STEP);
+      else stage.panBy(0, -PAN_STEP);
+      break;
+    case 'ArrowDown':
+      if (e.shiftKey) stage.rotateBy(0, ROTATE_STEP);
+      else stage.panBy(0, PAN_STEP);
+      break;
+    case '+':
+    case '=':
+      stage.zoomBy(0.7);
+      break;
+    case '-':
+    case '_':
+      stage.zoomBy(1 / 0.7);
+      break;
+    case '[':
+      stage.nextModel(-1);
+      break;
+    case ']':
       stage.nextModel(1);
       break;
-    case 'ArrowLeft':
-      stage.nextModel(-1);
+    case ' ':
+      if (t instanceof HTMLButtonElement) return;
+      togglePlay();
       break;
     case 'Escape':
       tour?.stop();
@@ -175,7 +318,11 @@ addEventListener('keydown', (e) => {
       break;
     case 'm':
     case 'M':
-      void toggleSound();
+      void toggleRecitation();
+      break;
+    case 'c':
+    case 'C':
+      toggleCaptions();
       break;
     case 'l':
     case 'L':
@@ -185,7 +332,10 @@ addEventListener('keydown', (e) => {
     case 'R':
       stage.resetView();
       break;
+    default:
+      return;
   }
+  e.preventDefault();
 });
 
 addEventListener('resize', () => {
@@ -239,6 +389,5 @@ function frame(now: number): void {
 }
 
 hud.setPlaying(playing);
-hud.setSound(false);
 hud.showPart(null, false);
 requestAnimationFrame(frame);

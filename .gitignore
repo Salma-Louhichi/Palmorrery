@@ -11,3 +11,7 @@ playwright-report/
 test-results/
 .wrangler/
 apps/web/public/mediapipe/
+
+# Local recordings
+*.mov
+*.mp4

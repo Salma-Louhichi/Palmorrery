@@ -7,7 +7,7 @@
       name="description"
       content="The solar system in the palm of your hand. A gesture-controlled 3D orrery that runs entirely in your browser."
     />
-    <meta name="theme-color" content="#0b1230" />
+    <meta name="theme-color" content="#060914" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Palmorrery: the solar system in the palm of your hand</title>
   </head>
@@ -18,90 +18,152 @@
     <div id="labels"></div>
     <div id="cursor" hidden></div>
 
-    <aside class="panel" id="panel">
-      <header>
-        <h1 id="title">Solar System</h1>
-        <p class="subtitle" id="subtitle"></p>
-      </header>
+    <!-- Top left: what you are looking at, and the other models. -->
+    <header class="masthead">
+      <p class="kicker">
+        <span class="brand">Palmorrery</span>
+        <span class="count"
+          ><span id="model-index">01</span> / <span id="model-total">04</span></span
+        >
+      </p>
+      <h1 id="title">Solar System</h1>
+      <p class="subtitle" id="subtitle"></p>
+      <nav class="model-tabs" id="model-tabs" aria-label="Models"></nav>
+    </header>
 
-      <button class="tour-btn" id="tour" type="button">
-        <span class="tour-icon" aria-hidden="true"></span
-        ><span id="tour-text">Guided tour (T)</span>
-      </button>
+    <!-- Right: live readout of the hand and the selected part. -->
+    <aside class="readout" id="panel" aria-label="Readout">
+      <div class="gesture-line">
+        <span class="overline">Gesture</span>
+        <strong class="gesture-name" id="gesture">None</strong>
+      </div>
 
-      <dl class="meters">
-        <div class="meter-row">
-          <dt>Gesture</dt>
-          <dd><span class="chip" id="gesture">None</span></dd>
-        </div>
-        <div class="meter">
-          <dt>Hand openness <span id="openness-value">0%</span></dt>
-          <dd>
-            <div class="bar"><div class="fill" id="openness-bar"></div></div>
-          </dd>
-        </div>
-        <div class="meter">
-          <dt>Exploded view <span id="explode-value">0%</span></dt>
-          <dd>
-            <div class="bar"><div class="fill" id="explode-bar"></div></div>
-          </dd>
-        </div>
-      </dl>
+      <div class="dials">
+        <figure class="dial" id="openness-dial" style="--v: 0">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="track" cx="32" cy="32" r="27" />
+            <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
+          </svg>
+          <span class="dial-value" id="openness-value">0</span>
+          <figcaption>Hand open</figcaption>
+        </figure>
+        <figure class="dial" id="explode-dial" style="--v: 0">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="track" cx="32" cy="32" r="27" />
+            <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
+          </svg>
+          <span class="dial-value" id="explode-value">0</span>
+          <figcaption>Exploded</figcaption>
+        </figure>
+      </div>
 
       <section class="info" id="info" aria-live="polite"></section>
 
-      <ul class="legend" aria-label="Controls">
-        <li><b>Open slowly</b> expand</li>
-        <li><b>Fist</b> assemble</li>
-        <li><b>Tilt hand</b> rotate</li>
-        <li><b>Point</b> inspect</li>
-        <li><b>Pinch</b> pull out</li>
-        <li><b>Peace</b> next model</li>
-        <li><b>Two hands</b> zoom</li>
-        <li><b>Keys 1–4</b> jump</li>
-        <li><b>T</b> guided tour</li>
-        <li><b>M</b> sound on/off</li>
-        <li><b>Drag</b> rotate view</li>
-        <li><b>Click a part</b> pull out</li>
-      </ul>
+      <button class="tour-btn" id="tour" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" /></svg>
+        <span id="tour-text">Guided tour</span>
+        <kbd>T</kbd>
+      </button>
+
+      <details class="help">
+        <summary>Gestures and keys</summary>
+        <ul class="legend">
+          <li><b>Open hand slowly</b><span>expand</span></li>
+          <li><b>Fist</b><span>assemble</span></li>
+          <li><b>Tilt hand</b><span>rotate</span></li>
+          <li><b>Point</b><span>inspect</span></li>
+          <li><b>Pinch</b><span>pull a part out</span></li>
+          <li><b>Peace sign</b><span>next model</span></li>
+          <li><b>Two hands</b><span>zoom</span></li>
+          <li><b>Drag</b><span>move the view</span></li>
+          <li><b>Right-drag, Ctrl + drag</b><span>rotate and tilt</span></li>
+          <li><b>Wheel, pinch, double-click</b><span>zoom</span></li>
+          <li><b>Click a part</b><span>pull it out</span></li>
+          <li><b>1–4</b><span>jump to a model</span></li>
+          <li><b>Arrows · Shift + arrows</b><span>pan · rotate</span></li>
+          <li><b>+ −</b><span>zoom</span></li>
+          <li><b>M · C</b><span>recitation · captions</span></li>
+          <li><b>R · Esc</b><span>reset view · put back</span></li>
+        </ul>
+      </details>
 
       <footer class="perf" id="perf">— fps</footer>
     </aside>
 
-    <button class="sound-btn" id="sound" type="button" aria-pressed="false">Sound off</button>
-
-    <div class="dock" role="toolbar" aria-label="Model controls">
-      <button class="round-btn" id="prev" type="button" aria-label="Previous model">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3 5 8l6 5z" /></svg>
-      </button>
-      <label class="slider">
-        <span>Explode</span>
-        <input type="range" id="explode" min="0" max="1" step="0.01" value="0" />
-      </label>
-      <button class="round-btn" id="next" type="button" aria-label="Next model">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 3 6 5-6 5z" /></svg>
-      </button>
-      <div class="time" id="time-controls">
-        <span class="divider"></span>
-        <button class="text-btn" id="play" type="button" aria-pressed="true">Pause</button>
-        <label class="slider speed">
-          <span>Speed</span>
-          <input type="range" id="speed" min="0" max="4" step="0.01" value="1.3" />
+    <footer class="bottom-bar">
+      <!-- Bottom left: Quran recitation and captions. -->
+      <div class="audio-deck" role="group" aria-label="Recitation">
+        <button class="recite-btn" id="sound" type="button" aria-pressed="false">
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="recite-text">
+            <span class="overline">Quran recitation</span>
+            <b id="sound-state">Off</b>
+          </span>
+        </button>
+        <button class="cc-btn" id="cc" type="button" aria-pressed="false" title="Captions (C)">
+          CC
+        </button>
+        <label class="cc-lang">
+          <span class="sr-only">Caption language</span>
+          <select id="cc-lang"></select>
         </label>
-        <time id="date"></time>
       </div>
+
+      <!-- Bottom centre: explode and time. -->
+      <div class="dock" role="toolbar" aria-label="Model controls">
+        <label class="slider">
+          <span>Explode</span>
+          <input type="range" id="explode" min="0" max="1" step="0.01" value="0" />
+        </label>
+        <div class="time" id="time-controls">
+          <button class="text-btn" id="play" type="button" aria-pressed="true">Pause</button>
+          <label class="slider speed">
+            <span>Speed</span>
+            <input type="range" id="speed" min="0" max="4" step="0.01" value="1.3" />
+          </label>
+          <time id="date"></time>
+        </div>
+      </div>
+
+      <!-- Bottom right: map-style view controls. -->
+      <div class="map-controls" role="group" aria-label="View">
+        <button type="button" id="zoom-in" aria-label="Zoom in">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
+        <button type="button" id="zoom-out" aria-label="Zoom out">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+        </button>
+        <button type="button" id="reset-view" aria-label="Reset view">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path class="needle-n" d="M8 2 10 8H6z" />
+            <path class="needle-s" d="M8 14 6 8h4z" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <figure class="captions" id="captions" hidden aria-live="polite">
+      <p class="ayah" id="caption-ar" lang="ar" dir="rtl"></p>
+      <p class="translation" id="caption-tr"></p>
+      <figcaption class="ref" id="caption-ref"></figcaption>
+    </figure>
+
+    <div class="notice" id="notice" role="status" hidden>
+      <p id="notice-text"></p>
+      <button type="button" id="notice-close">OK</button>
     </div>
 
     <div class="intro" id="intro">
       <div class="intro-card">
-        <h2>Palmorrery</h2>
+        <p class="overline">A gesture-controlled orrery</p>
+        <h2>Palm<em>orrery</em></h2>
         <p class="lede">
-          Explore the solar system, the Milky Way, the Sun and the Earth with your hand. Your video
+          Explore the solar system, the Milky Way, the Earth and the Sun with your hand. Your video
           stays in your browser. You need a webcam and good light.
         </p>
         <div class="intro-actions">
           <button class="primary" id="start-camera" type="button">Start camera</button>
-          <button class="secondary" id="start-mouse" type="button">Use mouse and slider</button>
+          <button class="secondary" id="start-mouse" type="button">Use mouse and keyboard</button>
         </div>
         <p class="intro-error" id="intro-error" role="alert" hidden></p>
       </div>

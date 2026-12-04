@@ -1,5 +1,7 @@
 import type { Gesture } from '@palmorrery/gesture-engine';
+import type { Verse } from '../audio/Recitation';
 import type { CursorMode } from '../controller/GestureController';
+import { CAPTION_LANGUAGES, type CaptionLang } from '../i18n/locale';
 import type { Model, Part } from '../scene/models/types';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -24,31 +26,65 @@ const GESTURE_NAMES: Record<Gesture, string> = {
   peace: 'Peace',
 };
 
-/** All DOM writes for the panel, dock and cursor. Skips writes when nothing changed. */
+/** Short names for the model tabs. */
+const TAB_NAMES: Record<string, string> = {
+  'solar-system': 'Solar System',
+  'milky-way': 'Milky Way',
+  earth: 'Earth',
+  sun: 'Sun',
+};
+
+/** All DOM writes for the masthead, readout, docks and cursor. Skips writes when nothing changed. */
 export class Hud {
   readonly explodeInput = $<HTMLInputElement>('explode');
   readonly speedInput = $<HTMLInputElement>('speed');
   readonly playButton = $<HTMLButtonElement>('play');
-  readonly prevButton = $<HTMLButtonElement>('prev');
-  readonly nextButton = $<HTMLButtonElement>('next');
   readonly tourButton = $<HTMLButtonElement>('tour');
   readonly soundButton = $<HTMLButtonElement>('sound');
+  readonly ccButton = $<HTMLButtonElement>('cc');
+  readonly ccLang = $<HTMLSelectElement>('cc-lang');
+  readonly zoomIn = $<HTMLButtonElement>('zoom-in');
+  readonly zoomOut = $<HTMLButtonElement>('zoom-out');
+  readonly resetView = $<HTMLButtonElement>('reset-view');
 
   private readonly title = $('title');
   private readonly subtitle = $('subtitle');
+  private readonly modelIndex = $('model-index');
+  private readonly modelTotal = $('model-total');
+  private readonly tabs = $('model-tabs');
   private readonly timeControls = $('time-controls');
   private readonly gesture = $('gesture');
-  private readonly opennessBar = $('openness-bar');
+  private readonly opennessDial = $('openness-dial');
   private readonly opennessValue = $('openness-value');
-  private readonly explodeBar = $('explode-bar');
+  private readonly explodeDial = $('explode-dial');
   private readonly explodeValue = $('explode-value');
   private readonly info = $('info');
   private readonly perf = $('perf');
   private readonly date = $<HTMLTimeElement>('date');
   private readonly cursor = $('cursor');
   private readonly tourText = $('tour-text');
+  private readonly soundState = $('sound-state');
+  private readonly captions = $('captions');
+  private readonly captionAr = $('caption-ar');
+  private readonly captionTr = $('caption-tr');
+  private readonly captionRef = $('caption-ref');
+  private readonly notice = $('notice');
+  private readonly noticeText = $('notice-text');
 
   private last: Record<string, string> = {};
+  private captionsOn = false;
+  private verse: Verse | null = null;
+  private captionLang: CaptionLang = 'en';
+
+  constructor() {
+    for (const [code, { label }] of Object.entries(CAPTION_LANGUAGES)) {
+      const option = document.createElement('option');
+      option.value = code;
+      option.textContent = label;
+      this.ccLang.append(option);
+    }
+    $('notice-close').addEventListener('click', () => (this.notice.hidden = true));
+  }
 
   private set(key: string, value: string, apply: () => void): void {
     if (this.last[key] === value) return;
@@ -56,15 +92,34 @@ export class Hud {
     apply();
   }
 
-  setModel(model: Model): void {
-    // Last word in the accent colour: "Solar System" → "Solar <System>".
+  /** Builds the model tabs; `onPick` gets the model index. */
+  setModels(models: readonly Model[], onPick: (index: number) => void): void {
+    this.modelTotal.textContent = String(models.length).padStart(2, '0');
+    this.tabs.replaceChildren(
+      ...models.map((model, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const key = document.createElement('kbd');
+        key.textContent = String(i + 1);
+        b.append(key, TAB_NAMES[model.id] ?? model.title);
+        b.addEventListener('click', () => onPick(i));
+        return b;
+      }),
+    );
+  }
+
+  setModel(model: Model, index: number): void {
+    // Last word in italics: "Solar System" → "Solar <em>System</em>".
     const words = model.title.split(' ');
-    const accent = words.pop() ?? '';
-    const span = document.createElement('span');
-    span.className = 'accent';
-    span.textContent = accent;
-    this.title.replaceChildren(words.length ? `${words.join(' ')} ` : '', span);
+    const last = words.pop() ?? '';
+    const em = document.createElement('em');
+    em.textContent = last;
+    this.title.replaceChildren(words.length ? `${words.join(' ')} ` : '', em);
     this.subtitle.textContent = model.subtitle;
+    this.modelIndex.textContent = String(index + 1).padStart(2, '0');
+    this.tabs.querySelectorAll('button').forEach((b, i) => {
+      b.setAttribute('aria-current', String(i === index));
+    });
     this.timeControls.hidden = !model.usesTime;
     document.title = `${model.title} · Palmorrery`;
   }
@@ -73,20 +128,20 @@ export class Hud {
     this.set('gesture', g, () => (this.gesture.textContent = GESTURE_NAMES[g]));
   }
 
-  setOpenness(v: number): void {
-    const pct = `${Math.round(v * 100)}%`;
-    this.set('openness', pct, () => {
-      this.opennessBar.style.width = pct;
-      this.opennessValue.textContent = pct;
+  private dial(key: string, el: HTMLElement, label: HTMLElement, v: number): void {
+    const pct = Math.round(v * 100);
+    this.set(key, String(pct), () => {
+      el.style.setProperty('--v', String(pct / 100));
+      label.textContent = String(pct);
     });
   }
 
+  setOpenness(v: number): void {
+    this.dial('openness', this.opennessDial, this.opennessValue, v);
+  }
+
   setExplode(v: number): void {
-    const pct = `${Math.round(v * 100)}%`;
-    this.set('explode', pct, () => {
-      this.explodeBar.style.width = pct;
-      this.explodeValue.textContent = pct;
-    });
+    this.dial('explode', this.explodeDial, this.explodeValue, v);
     if (document.activeElement !== this.explodeInput) this.explodeInput.value = v.toFixed(2);
   }
 
@@ -97,14 +152,50 @@ export class Hud {
     });
   }
 
-  setSound(on: boolean): void {
-    this.soundButton.textContent = on ? 'Sound on' : 'Sound off';
+  /** Recitation button: off, loading (on but nothing playing yet) or on. */
+  setRecitation(on: boolean, playing: boolean): void {
     this.soundButton.setAttribute('aria-pressed', String(on));
+    this.soundButton.classList.toggle('loading', on && !playing);
+    this.soundState.textContent = on ? (playing ? 'On' : 'Loading…') : 'Off';
+  }
+
+  setCaptionsOn(on: boolean): void {
+    this.captionsOn = on;
+    this.ccButton.setAttribute('aria-pressed', String(on));
+    this.renderCaptions();
+  }
+
+  setCaptionLang(lang: CaptionLang): void {
+    this.captionLang = lang;
+    this.ccLang.value = lang;
+  }
+
+  setVerse(verse: Verse | null): void {
+    this.verse = verse;
+    this.renderCaptions();
+  }
+
+  private renderCaptions(): void {
+    const v = this.verse;
+    this.captions.hidden = !this.captionsOn || !v;
+    if (!v) return;
+    this.captionAr.textContent = v.arabic;
+    this.captionTr.textContent = v.translation ?? '';
+    this.captionTr.dir = v.translationDir;
+    this.captionTr.lang = this.captionLang;
+    const surah = this.captionLang === 'ar' ? v.surahArabic : v.surahEnglish;
+    this.captionRef.textContent = `${surah} · ${v.ref}`;
+  }
+
+  showNotice(text: string): void {
+    this.noticeText.textContent = text;
+    this.notice.hidden = false;
+    setTimeout(() => (this.notice.hidden = true), 9000);
   }
 
   setTour(active: boolean, step: number, total: number): void {
     this.tourButton.classList.toggle('active', active);
-    this.tourText.textContent = active ? `Stop tour · ${step + 1}/${total}` : 'Guided tour (T)';
+    this.tourText.textContent = active ? `Stop tour · ${step + 1} of ${total}` : 'Guided tour';
   }
 
   setDate(date: Date): void {
