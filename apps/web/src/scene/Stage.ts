@@ -28,6 +28,16 @@ export interface StageEvents {
   onModelChange(model: Model, index: number): void;
 }
 
+interface CameraTween {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  t: number;
+  /** Seconds. */
+  duration: number;
+}
+
 export interface ScreenCircle {
   x: number;
   y: number;
@@ -68,7 +78,7 @@ export class Stage {
   private readonly labels = new Map<string, HTMLButtonElement>();
   private labelsVisible = true;
 
-  private camTween: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+  private camTween: CameraTween | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -86,9 +96,24 @@ export class Stage {
     this.renderer.setClearColor(0x000000, 0);
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
+    // Map-style navigation: drag pans, right-drag (or Ctrl/Shift + drag) rotates and tilts,
+    // the wheel or a trackpad pinch zooms towards the cursor. One finger pans on touch screens,
+    // two fingers zoom and rotate.
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
-    this.controls.enablePan = false;
+    this.controls.dampingFactor = 0.08;
+    this.controls.screenSpacePanning = true;
+    this.controls.zoomToCursor = true;
+    this.controls.zoomSpeed = 1.2;
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.PAN,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Grabbing the view cancels any camera animation in progress.
+    this.controls.addEventListener('start', () => (this.camTween = null));
 
     this.scene.add(this.starfield, this.pivot);
     this.resize();
@@ -135,12 +160,15 @@ export class Stage {
     this.tilt = this.tiltTarget = 0;
 
     const { distance, elevation } = model.view;
-    this.controls.minDistance = distance * 0.3;
+    this.controls.minDistance = distance * 0.12;
     this.controls.maxDistance = distance * 3;
     const to = new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance);
-    this.controls.target.set(0, 0, 0);
-    if (instant) this.camera.position.copy(to);
-    else this.camTween = { from: this.camera.position.clone(), to, t: 0 };
+    if (instant) {
+      this.controls.target.set(0, 0, 0);
+      this.camera.position.copy(to);
+    } else {
+      this.tweenCamera(to, new THREE.Vector3(), 1.2);
+    }
 
     this.buildLabels();
     this.events.onSelect(null);
@@ -152,7 +180,7 @@ export class Stage {
       const u = m.uniforms.uFade;
       if (u) u.value = fade;
     }
-    for (const s of model.sprites) s.material.opacity = s.opacity * fade;
+    for (const f of model.faders) f.material.opacity = f.opacity * fade;
   }
 
   // ---- View ---------------------------------------------------------------
@@ -188,12 +216,61 @@ export class Stage {
     this.release();
     this.setExplodeTarget(model.defaultExplode);
     const { distance, elevation } = model.view;
-    this.controls.target.set(0, 0, 0);
+    this.tweenCamera(
+      new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance),
+      new THREE.Vector3(),
+      0.8,
+    );
+  }
+
+  private tweenCamera(to: THREE.Vector3, toTarget: THREE.Vector3, duration: number): void {
     this.camTween = {
       from: this.camera.position.clone(),
-      to: new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance),
+      to,
+      fromTarget: this.controls.target.clone(),
+      toTarget,
       t: 0,
+      duration,
     };
+  }
+
+  /** Zooms by a factor (< 1 = closer), keeping the point under (x, y) still, like a map. */
+  zoomAt(x: number, y: number, factor: number): void {
+    const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const normal = this.camera.getWorldDirection(new THREE.Vector3());
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, this.controls.target);
+    const hit = this.raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    const target = this.controls.target.clone();
+    const offset = this.camera.position.clone().sub(target);
+    const d = THREE.MathUtils.clamp(
+      offset.length() * factor,
+      this.controls.minDistance,
+      this.controls.maxDistance,
+    );
+    const k = d / offset.length();
+    const toTarget = hit ? target.clone().lerp(hit, 1 - k) : target;
+    this.tweenCamera(toTarget.clone().add(offset.multiplyScalar(k)), toTarget, 0.35);
+  }
+
+  /** Zooms towards the centre of the screen. */
+  zoomBy(factor: number): void {
+    this.zoomAt(innerWidth / 2, innerHeight / 2, factor);
+  }
+
+  /** Pans the view by a number of screen pixels. */
+  panBy(dx: number, dy: number): void {
+    const distance = this.cameraDistance;
+    const perPixel =
+      (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / innerHeight;
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const move = right.multiplyScalar(-dx * perPixel).add(up.multiplyScalar(dy * perPixel));
+    this.tweenCamera(
+      this.camera.position.clone().add(move),
+      this.controls.target.clone().add(move),
+      0.25,
+    );
   }
 
   toggleLabels(): boolean {
@@ -326,9 +403,10 @@ export class Stage {
 
     if (this.camTween) {
       const tw = this.camTween;
-      tw.t = Math.min(1, tw.t + dt / 1.2);
+      tw.t = Math.min(1, tw.t + dt / tw.duration);
       const k = tw.t < 0.5 ? 2 * tw.t * tw.t : 1 - (-2 * tw.t + 2) ** 2 / 2;
       this.camera.position.lerpVectors(tw.from, tw.to, k);
+      this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
       if (tw.t >= 1) this.camTween = null;
     }
     this.controls.update();
@@ -413,11 +491,21 @@ export class Stage {
   }
 
   private updateLabels(): void {
+    const circles = new Map(this.model.parts.map((p) => [p.id, this.screenCircle(p)]));
     for (const part of this.model.parts) {
       const label = this.labels.get(part.id);
       if (!label) continue;
-      const c = this.screenCircle(part);
-      if (!c) {
+      const c = circles.get(part.id);
+      // A part drawn entirely inside another one (a core inside its shells) keeps its label
+      // hidden until it is selected or the model is exploded, so labels don't pile up.
+      const nested =
+        c &&
+        part.id !== this.selectedId &&
+        [...circles].some(
+          ([id, o]) =>
+            id !== part.id && o && o.r > c.r && Math.hypot(o.x - c.x, o.y - c.y) + c.r < o.r,
+        );
+      if (!c || nested) {
         label.style.visibility = 'hidden';
         continue;
       }

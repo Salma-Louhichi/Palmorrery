@@ -18,6 +18,7 @@ const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uTime;
   uniform float uTwinkle;
+  uniform float uMinSize;
   attribute float aScale;
   attribute vec3 aColor;
   varying vec3 vColor;
@@ -27,7 +28,8 @@ const vertexShader = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     float twinkle = 1.0 - uTwinkle + uTwinkle * (0.5 + 0.5 * sin(uTime * 1.7 + aScale * 53.0));
-    gl_PointSize = uSize * aScale * uPixelRatio * (120.0 / max(-mv.z, 0.001));
+    // Perspective size, but never below uMinSize pixels: sub-pixel points look washed out.
+    gl_PointSize = max(uSize * aScale * uPixelRatio * (300.0 / max(-mv.z, 0.001)), uMinSize * uPixelRatio);
     vColor = aColor;
     vAlpha = twinkle;
   }
@@ -36,14 +38,23 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform float uOpacity;
   uniform float uFade;
+  uniform float uGain;
+  uniform float uSpark;
   varying vec3 vColor;
   varying float vAlpha;
 
   void main() {
-    float d = length(gl_PointCoord - 0.5);
+    vec2 p = gl_PointCoord - 0.5;
+    float d = length(p);
     if (d > 0.5) discard;
-    float a = smoothstep(0.5, 0.05, d);
-    gl_FragColor = vec4(vColor, a * vAlpha * uOpacity * uFade);
+    float a = smoothstep(0.5, 0.0, d);
+    // Optional four-point sparkle (globular clusters, bright stars).
+    float spikes = uSpark * (exp(-abs(p.x) * 40.0) + exp(-abs(p.y) * 40.0)) * smoothstep(0.5, 0.0, d);
+    a = max(a * (1.0 - uSpark * 0.6), spikes);
+    // White-hot centre gives each particle contrast against the dark background.
+    float core = smoothstep(0.22, 0.0, d);
+    vec3 color = mix(vColor, vec3(1.0), core * 0.55) * uGain;
+    gl_FragColor = vec4(color, a * vAlpha * uOpacity * uFade);
   }
 `;
 
@@ -51,12 +62,21 @@ export interface ParticleMaterialOptions {
   size: number;
   opacity?: number;
   twinkle?: number;
+  /** Colour multiplier (1 = palette colour). */
+  gain?: number;
+  /** Smallest on-screen size in CSS pixels. */
+  minSize?: number;
+  /** 0–1: draw points as four-point sparkles. */
+  spark?: number;
 }
 
 export function createParticleMaterial({
   size,
   opacity = 1,
   twinkle = 0.25,
+  gain = 1.25,
+  minSize = 1.1,
+  spark = 0,
 }: ParticleMaterialOptions): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -66,6 +86,9 @@ export function createParticleMaterial({
       uOpacity: { value: opacity },
       uFade: { value: 1 },
       uTwinkle: { value: twinkle },
+      uGain: { value: gain },
+      uMinSize: { value: minSize },
+      uSpark: { value: spark },
     },
     vertexShader,
     fragmentShader,
@@ -167,17 +190,41 @@ export function createRingParticles(body: Body, seed: number): THREE.Points | nu
   return new THREE.Points(makeGeometry(positions, colors, scales), material);
 }
 
-/** A dotted unit circle in the XZ plane; scale it to set the orbit radius. */
-export function createOrbitRing(segments = 360): THREE.Points {
+/** A dotted white unit circle in the XZ plane; scale it to set the orbit radius. */
+export function createOrbitRing(segments = 540): THREE.Points {
   const positions = new Float32Array(segments * 3);
-  const colors = new Float32Array(segments * 3).fill(0.55);
-  const scales = new Float32Array(segments).fill(0.5);
+  const colors = new Float32Array(segments * 3).fill(1);
+  const scales = new Float32Array(segments).fill(1);
   for (let i = 0; i < segments; i++) {
     const a = (i / segments) * Math.PI * 2;
     positions.set([Math.cos(a), 0, Math.sin(a)], i * 3);
   }
-  const material = createParticleMaterial({ size: 0.22, opacity: 0.35, twinkle: 0 });
+  const material = createParticleMaterial({
+    size: 0.1,
+    opacity: 0.7,
+    twinkle: 0,
+    gain: 1,
+    minSize: 1.6,
+  });
   return new THREE.Points(makeGeometry(positions, colors, scales), material);
+}
+
+/** A thin continuous line under the dotted orbit, so the path reads even when zoomed out. */
+export function createOrbitLine(segments = 256): THREE.LineLoop {
+  const points = Array.from({ length: segments }, (_, i) => {
+    const a = (i / segments) * Math.PI * 2;
+    return new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+  });
+  return new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
 }
 
 /** Background stars on a distant spherical shell. */
@@ -197,7 +244,13 @@ export function createStarfield(count = 4000, seed = 7): THREE.Points {
     colors.set([c.r, c.g, c.b], i * 3);
     scales[i] = 0.4 + rand() * rand() * 2.2;
   }
-  const material = createParticleMaterial({ size: 3.2, opacity: 0.8, twinkle: 0.5 });
+  const material = createParticleMaterial({
+    size: 1.3,
+    opacity: 0.75,
+    twinkle: 0.5,
+    gain: 1,
+    minSize: 0.8,
+  });
   return new THREE.Points(makeGeometry(positions, colors, scales), material);
 }
 

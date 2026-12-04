@@ -205,3 +205,23 @@ export function meanLongitude(body: Body, days: number): number {
   const deg = body.longitudeJ2000 + (360 * days) / body.periodDays;
   return (((deg % 360) + 360) % 360) * (Math.PI / 180);
 }
+
+/** Earth's Moon. Its orbit is around Earth, in scene units. */
+export const MOON: Body = {
+  id: 'moon',
+  name: 'Moon',
+  radius: 0.5,
+  orbit: 2.9,
+  periodDays: 27.3217,
+  longitudeJ2000: 218.32,
+  palette: ['#d9d6cf', '#b7b2a8', '#efece6', '#9a958c'],
+  surface: 'rocky',
+  facts: {
+    summary:
+      'Earth’s only natural satellite. It always shows us the same face, and its pull drives the ocean tides.',
+    diameterKm: 3_474,
+    distance: '384,400 km from Earth',
+    year: '27.3 days around Earth',
+    day: '27.3 days (locked to its orbit)',
+  },
+};

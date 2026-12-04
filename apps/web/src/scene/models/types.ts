@@ -42,8 +42,8 @@ export interface Model {
   parts: Part[];
   /** All particle materials, so the Stage can fade, animate and resize them. */
   materials: THREE.ShaderMaterial[];
-  /** Sprite materials with their base opacity, for fading. */
-  sprites: Array<{ material: THREE.SpriteMaterial; opacity: number }>;
+  /** Sprite and line materials with their base opacity, for fading. */
+  faders: Array<{ material: THREE.Material; opacity: number }>;
   defaultExplode: number;
   /** Explode amount used by the guided tour. */
   tourExplode: number;
@@ -53,18 +53,19 @@ export interface Model {
   update(ctx: UpdateContext): void;
 }
 
-/** Collects materials from a points/sprite tree. */
-export function collectMaterials(root: THREE.Object3D): Pick<Model, 'materials' | 'sprites'> {
+/** Collects materials from a points/sprite/line tree. */
+export function collectMaterials(root: THREE.Object3D): Pick<Model, 'materials' | 'faders'> {
   const materials: THREE.ShaderMaterial[] = [];
-  const sprites: Model['sprites'] = [];
+  const faders: Model['faders'] = [];
   root.traverse((o) => {
     if (o instanceof THREE.Points && o.material instanceof THREE.ShaderMaterial) {
       materials.push(o.material);
-    } else if (o instanceof THREE.Sprite) {
-      sprites.push({ material: o.material, opacity: o.material.opacity });
+    } else if (o instanceof THREE.Sprite || o instanceof THREE.Line) {
+      const material = o.material as THREE.Material;
+      faders.push({ material, opacity: material.opacity });
     }
   });
-  return { materials, sprites };
+  return { materials, faders };
 }
 
 export const damp = (current: number, target: number, lambda: number, dt: number) =>

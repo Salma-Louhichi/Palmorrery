@@ -8,7 +8,8 @@ const K = Math.tan((12 * Math.PI) / 180);
 const THETA_MAX = 3 * Math.PI;
 const SUN_RADIUS = 31; // ≈ 26,000 light-years on this scale (disk radius ≈ 60)
 
-const ARM_COLORS = ['#ffffff', '#dfe7ff', '#b9c9ff', '#9db4ff', '#ffb3d1'];
+const ARM_COLORS = ['#ffffff', '#eef3ff', '#d4e0ff', '#b4c8ff', '#9fb8ff', '#ffd6e6'];
+const MINOR_COLORS = ['#c9d6ff', '#a9bdf5', '#8ea6e8', '#ffffff'];
 const BULGE_COLORS = ['#fff4dc', '#ffe1ad', '#ffd08a', '#ffffff'];
 
 const spiral = (theta: number, phase: number, r = R0 * Math.exp(K * theta)) =>
@@ -20,6 +21,7 @@ interface ArmSpec {
   phase: number;
   count: number;
   width: number;
+  major: boolean;
   explode: readonly [number, number, number];
   info: PartInfo;
 }
@@ -29,9 +31,10 @@ const ARMS: readonly ArmSpec[] = [
     id: 'scutum-centaurus',
     name: 'Scutum–Centaurus Arm',
     phase: 0,
-    count: 16000,
-    width: 1.6,
-    explode: [8, -5, 12],
+    count: 30000,
+    width: 1.15,
+    major: true,
+    explode: [0, -9, 0],
     info: {
       summary:
         'One of the two major arms. It starts at the end of the central bar and is packed with young stars and star-forming clouds.',
@@ -42,9 +45,10 @@ const ARMS: readonly ArmSpec[] = [
     id: 'sagittarius',
     name: 'Sagittarius Arm',
     phase: Math.PI / 2,
-    count: 8000,
-    width: 1.2,
-    explode: [12, 4, -6],
+    count: 7000,
+    width: 1.0,
+    major: false,
+    explode: [0, 9, 0],
     info: {
       summary:
         'A minor arm between the Sun and the centre. It holds bright nebulae such as the Lagoon and the Eagle.',
@@ -55,9 +59,10 @@ const ARMS: readonly ArmSpec[] = [
     id: 'perseus',
     name: 'Perseus Arm',
     phase: Math.PI,
-    count: 16000,
-    width: 1.6,
-    explode: [-6, 9, -14],
+    count: 30000,
+    width: 1.15,
+    major: true,
+    explode: [0, 17, 0],
     info: {
       summary:
         'A major arm lying just beyond the Sun, rich in hot blue stars and glowing hydrogen clouds.',
@@ -71,9 +76,10 @@ const ARMS: readonly ArmSpec[] = [
     id: 'norma',
     name: 'Norma Arm',
     phase: (3 * Math.PI) / 2,
-    count: 8000,
-    width: 1.2,
-    explode: [-12, -6, 6],
+    count: 7000,
+    width: 1.0,
+    major: false,
+    explode: [0, -17, 0],
     info: {
       summary:
         'A minor arm that begins close to the central bar and winds out to the far edge of the disc.',
@@ -103,11 +109,11 @@ export function createGalaxy(): Model {
   const bulge = new THREE.Group();
   bulge.add(
     createCloud(
-      9000,
+      14000,
       11,
       BULGE_COLORS,
-      (rand) => [gauss(rand) * 4.5, gauss(rand) * 2.6, gauss(rand) * 4.5],
-      { size: 0.5, twinkle: 0.3 },
+      (rand) => [gauss(rand) * 3.6, gauss(rand) * 2.1, gauss(rand) * 3.6],
+      { size: 0.42, twinkle: 0.3, gain: 1.5 },
     ),
     createCloud(
       4000,
@@ -157,15 +163,16 @@ export function createGalaxy(): Model {
   // Sagittarius A*: the central black hole, drawn as its glowing accretion disc.
   const sgr = new THREE.Group();
   const disc = createCloud(
-    2200,
+    3600,
     14,
-    ['#ffffff', '#ffd6a0', '#ff9a5a', '#ff6b3d'],
+    ['#ffffff', '#fff1dc', '#ffd6a0', '#ff9a5a'],
     (rand) => {
-      const r = 1.1 + Math.pow(rand(), 1.6) * 1.8;
+      // Bright inner edge, dark shadow in the middle.
+      const r = 1.3 + Math.pow(rand(), 2.2) * 1.6;
       const a = rand() * Math.PI * 2;
-      return [r * Math.cos(a), gauss(rand) * 0.06, r * Math.sin(a)];
+      return [r * Math.cos(a), gauss(rand) * 0.05, r * Math.sin(a)];
     },
-    { size: 0.32, twinkle: 0.4 },
+    { size: 0.3, twinkle: 0.4, gain: 1.6, minSize: 1.4 },
   );
   disc.rotation.x = 1.1;
   sgr.add(disc);
@@ -186,7 +193,7 @@ export function createGalaxy(): Model {
       },
     },
     sgr,
-    [-26, 4, 6],
+    [0, -26, 0],
   );
 
   // Spiral arms.
@@ -196,14 +203,16 @@ export function createGalaxy(): Model {
       createCloud(
         arm.count,
         20 + i,
-        ARM_COLORS,
+        arm.major ? ARM_COLORS : MINOR_COLORS,
         (rand) => {
           const theta = Math.pow(rand(), 0.85) * THETA_MAX;
           const p = spiral(theta, arm.phase);
-          const spread = arm.width * (0.6 + theta / THETA_MAX);
-          return [p.x + gauss(rand) * spread, gauss(rand) * 0.5, p.z + gauss(rand) * spread];
+          const spread = arm.width * (0.5 + theta / THETA_MAX);
+          return [p.x + gauss(rand) * spread, gauss(rand) * 0.4, p.z + gauss(rand) * spread];
         },
-        { size: 0.42, twinkle: 0.35 },
+        arm.major
+          ? { size: 0.34, twinkle: 0.35, gain: 1.5, minSize: 1.3 }
+          : { size: 0.3, twinkle: 0.35, opacity: 0.75, minSize: 1.1 },
         [0.35, 1.0],
       ),
     );
@@ -250,7 +259,7 @@ export function createGalaxy(): Model {
       31,
       ['#ffffff'],
       () => [sunPos.x, 0.3, sunPos.z],
-      { size: 6, twinkle: 0 },
+      { size: 3.2, twinkle: 0, gain: 1.6, spark: 0.6, minSize: 10 },
       [1, 1],
     ),
   );
@@ -271,7 +280,7 @@ export function createGalaxy(): Model {
       },
     },
     spur,
-    [10, -3, 16],
+    [0, 26, 0],
   );
 
   // Globular clusters in the halo.
@@ -285,14 +294,26 @@ export function createGalaxy(): Model {
   }
   halo.add(
     createCloud(
-      spots * 140,
+      spots * 90,
       40,
       ['#fff6e0', '#ffe8b8', '#ffffff'],
       (rand, i) => {
-        const spot = clusterSpots[Math.floor(i / 140)] ?? new THREE.Vector3();
-        return [spot.x + gauss(rand) * 0.7, spot.y + gauss(rand) * 0.7, spot.z + gauss(rand) * 0.7];
+        const spot = clusterSpots[Math.floor(i / 90)] ?? new THREE.Vector3();
+        return [spot.x + gauss(rand) * 0.6, spot.y + gauss(rand) * 0.6, spot.z + gauss(rand) * 0.6];
       },
-      { size: 0.45, twinkle: 0.4 },
+      { size: 0.3, twinkle: 0.4, gain: 1.4 },
+    ),
+    // Each cluster also gets one bright four-point sparkle, so it reads from far away.
+    createCloud(
+      spots,
+      41,
+      ['#ffffff', '#fff3dc'],
+      (_rand, i) => {
+        const spot = clusterSpots[i] ?? new THREE.Vector3();
+        return [spot.x, spot.y, spot.z];
+      },
+      { size: 2.4, twinkle: 0.5, spark: 1, gain: 1.6, minSize: 14 },
+      [0.8, 1.2],
     ),
   );
   addPart(
@@ -308,7 +329,7 @@ export function createGalaxy(): Model {
       },
     },
     halo,
-    [0, 14, 0],
+    [0, 21, 0],
   );
 
   return {
@@ -320,7 +341,7 @@ export function createGalaxy(): Model {
     ...collectMaterials(root),
     defaultExplode: 0,
     tourExplode: 0.6,
-    view: { distance: 110, elevation: 0.95 },
+    view: { distance: 120, elevation: 0.8 },
     usesTime: false,
     update({ dt, explode }) {
       spin.rotation.y -= dt * 0.03;
