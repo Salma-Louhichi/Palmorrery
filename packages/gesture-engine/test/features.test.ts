@@ -49,6 +49,15 @@ describe('extractFeatures', () => {
     expect(f.palmCenter.y).toBeLessThan(0.5); // above the wrist (y points down)
   });
 
+  it('puts the pinch point halfway between thumb tip and index tip', () => {
+    const lm = place(POSES.pinch);
+    const f = extractFeatures(lm);
+    const thumb = lm[4];
+    const index = lm[8];
+    expect(f.pinchPoint.x).toBeCloseTo(((thumb?.x ?? 0) + (index?.x ?? 0)) / 2, 9);
+    expect(f.pinchPoint.y).toBeCloseTo(((thumb?.y ?? 0) + (index?.y ?? 0)) / 2, 9);
+  });
+
   it('rejects incomplete landmark arrays', () => {
     expect(() => extractFeatures(place(POSES.open).slice(0, 10))).toThrow(RangeError);
   });

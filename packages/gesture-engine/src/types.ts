@@ -36,6 +36,8 @@ export interface HandFeatures {
   palmCenter: Vec3;
   /** Index fingertip, in image coordinates. */
   indexTip: Vec3;
+  /** Midpoint between thumb tip and index tip, in image coordinates (where a pinch "grabs"). */
+  pinchPoint: Vec3;
   /** Wrist to middle knuckle distance, in image units. */
   palmSize: number;
 }
@@ -53,6 +55,7 @@ export interface HandState {
   pinching: boolean;
   palmCenter: Vec3;
   indexTip: Vec3;
+  pinchPoint: Vec3;
   features: HandFeatures;
 }
 

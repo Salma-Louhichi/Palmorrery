@@ -72,6 +72,7 @@ export function extractFeatures(lm: Landmarks): HandFeatures {
     roll,
     palmCenter,
     indexTip: at(lm, LM.INDEX_TIP),
+    pinchPoint: mean([at(lm, LM.THUMB_TIP), at(lm, LM.INDEX_TIP)]),
     palmSize: size,
   };
 }

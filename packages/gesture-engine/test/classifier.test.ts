@@ -16,6 +16,7 @@ describe('classify', () => {
     ['peace', 'peace'],
     ['pinch', 'pinch'],
     ['pinchRelaxed', 'pinch'],
+    ['fistThumbOnIndex', 'fist'],
   ];
 
   it.each(cases)('classifies %s as %s', (pose, expected) => {

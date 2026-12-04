@@ -73,6 +73,11 @@ export const POSES = {
   peace: build(THUMB_TUCKED, ['ext', 'ext', 'cur', 'cur']),
   pinch: build(PINCH_THUMB, ['ext', 'ext', 'ext', 'ext'], PINCH_INDEX),
   pinchRelaxed: build(PINCH_THUMB, ['ext', 'cur', 'cur', 'cur'], PINCH_INDEX),
+  /** A fist whose thumb tip happens to touch the curled index tip: must stay a fist. */
+  fistThumbOnIndex: build(
+    [...THUMB_TUCKED.slice(0, 3), [-0.28, 1.0, -0.13]],
+    ['cur', 'cur', 'cur', 'cur'],
+  ),
   /** Thumb and index tips apart by `gap` palm sizes; used for hysteresis tests. */
   pinchGap: (gap: number) =>
     build(

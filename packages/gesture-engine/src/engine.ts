@@ -35,6 +35,7 @@ class HandTracker {
   readonly pinch: OneEuroFilter;
   readonly palm: OneEuroFilterVec3;
   readonly tip: OneEuroFilterVec3;
+  readonly pinchPoint: OneEuroFilterVec3;
   pinching = false;
   lastSeen = 0;
 
@@ -45,6 +46,7 @@ class HandTracker {
     this.pinch = new OneEuroFilter(o.scalarFilter);
     this.palm = new OneEuroFilterVec3(o.positionFilter);
     this.tip = new OneEuroFilterVec3(o.positionFilter);
+    this.pinchPoint = new OneEuroFilterVec3(o.positionFilter);
   }
 }
 
@@ -106,6 +108,7 @@ export class GestureEngine {
         pinching,
         palmCenter: tracker.palm.filter(features.palmCenter, t),
         indexTip: tracker.tip.filter(features.indexTip, t),
+        pinchPoint: tracker.pinchPoint.filter(features.pinchPoint, t),
         features,
       });
     }
