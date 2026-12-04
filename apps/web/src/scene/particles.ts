@@ -35,6 +35,7 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform float uOpacity;
+  uniform float uFade;
   varying vec3 vColor;
   varying float vAlpha;
 
@@ -42,7 +43,7 @@ const fragmentShader = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
     float a = smoothstep(0.5, 0.05, d);
-    gl_FragColor = vec4(vColor, a * vAlpha * uOpacity);
+    gl_FragColor = vec4(vColor, a * vAlpha * uOpacity * uFade);
   }
 `;
 
@@ -63,6 +64,7 @@ export function createParticleMaterial({
       uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
       uTime: { value: 0 },
       uOpacity: { value: opacity },
+      uFade: { value: 1 },
       uTwinkle: { value: twinkle },
     },
     vertexShader,
@@ -224,4 +226,82 @@ export function createGlow(color: string, size: number): THREE.Sprite {
   );
   sprite.scale.setScalar(size);
   return sprite;
+}
+
+export interface ShellOptions {
+  /** Outer radius. */
+  radius: number;
+  /** Inner radius (particles fill between inner and outer). */
+  inner?: number;
+  count: number;
+  palette: readonly string[];
+  seed: number;
+  /** Share of particles placed right at the outer surface (0–1). */
+  surface?: number;
+  /** Keep only one hemisphere: 1 = y >= 0, -1 = y <= 0. */
+  hemisphere?: 1 | -1;
+  size?: number;
+  opacity?: number;
+  twinkle?: number;
+}
+
+/** A spherical shell (or hemisphere) of particles, used for layered bodies. */
+export function createShellParticles(o: ShellOptions): THREE.Points {
+  const rand = mulberry32(o.seed);
+  const inner = o.inner ?? 0;
+  const surface = o.surface ?? 0.7;
+  const positions = new Float32Array(o.count * 3);
+  const colors = new Float32Array(o.count * 3);
+  const scales = new Float32Array(o.count);
+  for (let i = 0; i < o.count; i++) {
+    let u = rand() * 2 - 1;
+    if (o.hemisphere) u = Math.abs(u) * o.hemisphere;
+    const lon = rand() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    const r =
+      rand() < surface
+        ? o.radius * (0.95 + rand() * 0.05)
+        : Math.cbrt(inner ** 3 / o.radius ** 3 + rand() * (1 - inner ** 3 / o.radius ** 3)) *
+          o.radius;
+    positions.set([r * s * Math.cos(lon), r * u, r * s * Math.sin(lon)], i * 3);
+    const c = pick(o.palette, Math.floor(rand() * o.palette.length));
+    colors.set([c.r, c.g, c.b], i * 3);
+    scales[i] = 0.5 + rand() * 0.7;
+  }
+  const material = createParticleMaterial({
+    size: o.size ?? 0.3,
+    opacity: o.opacity ?? 1,
+    twinkle: o.twinkle ?? 0.25,
+  });
+  return new THREE.Points(makeGeometry(positions, colors, scales), material);
+}
+
+/** Generic particle cloud from a point generator. */
+export function createCloud(
+  count: number,
+  seed: number,
+  palette: readonly string[],
+  point: (rand: () => number, i: number) => [number, number, number],
+  material: ParticleMaterialOptions,
+  scaleRange: [number, number] = [0.4, 1.1],
+): THREE.Points {
+  const rand = mulberry32(seed);
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const scales = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    positions.set(point(rand, i), i * 3);
+    const c = pick(palette, Math.floor(rand() * palette.length));
+    colors.set([c.r, c.g, c.b], i * 3);
+    scales[i] = scaleRange[0] + rand() * (scaleRange[1] - scaleRange[0]);
+  }
+  return new THREE.Points(
+    makeGeometry(positions, colors, scales),
+    createParticleMaterial(material),
+  );
+}
+
+/** Gaussian random number (Box–Muller). */
+export function gauss(rand: () => number): number {
+  return Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand());
 }

@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+
+export interface PartInfo {
+  summary: string;
+  stats?: ReadonlyArray<readonly [string, string]>;
+}
+
+/** Something the user can point at, select and pull out. */
+export interface Part {
+  id: string;
+  name: string;
+  info: PartInfo;
+  /**
+   * The object moved when the part is pulled out. The Stage owns its scale, and adds the
+   * pull-out offset after the model has set its position, so it must not be rotated itself
+   * (rotate its children instead).
+   */
+  object: THREE.Object3D;
+  /** Point (object space) where the part "is": used for labels, picking and pulling. */
+  center: THREE.Vector3;
+  /** Approximate radius (object space). */
+  radius: number;
+  /** Direction of the label from the part, in screen degrees (0 = right, 90 = up). */
+  labelAngle?: number;
+}
+
+export interface UpdateContext {
+  dt: number;
+  /** Wall-clock seconds. */
+  time: number;
+  /** Exploded view amount, 0–1. */
+  explode: number;
+  /** Simulation days since J2000 (used by the Solar System). */
+  simDays: number;
+}
+
+export interface Model {
+  id: string;
+  title: string;
+  subtitle: string;
+  root: THREE.Group;
+  parts: Part[];
+  /** All particle materials, so the Stage can fade, animate and resize them. */
+  materials: THREE.ShaderMaterial[];
+  /** Sprite materials with their base opacity, for fading. */
+  sprites: Array<{ material: THREE.SpriteMaterial; opacity: number }>;
+  defaultExplode: number;
+  /** Explode amount used by the guided tour. */
+  tourExplode: number;
+  view: { distance: number; elevation: number };
+  usesTime: boolean;
+  /** Sets base positions of parts for this frame. */
+  update(ctx: UpdateContext): void;
+}
+
+/** Collects materials from a points/sprite tree. */
+export function collectMaterials(root: THREE.Object3D): Pick<Model, 'materials' | 'sprites'> {
+  const materials: THREE.ShaderMaterial[] = [];
+  const sprites: Model['sprites'] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Points && o.material instanceof THREE.ShaderMaterial) {
+      materials.push(o.material);
+    } else if (o instanceof THREE.Sprite) {
+      sprites.push({ material: o.material, opacity: o.material.opacity });
+    }
+  });
+  return { materials, sprites };
+}
+
+export const damp = (current: number, target: number, lambda: number, dt: number) =>
+  THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * Math.max(dt, 0)));
