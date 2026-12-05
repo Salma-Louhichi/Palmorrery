@@ -190,15 +190,13 @@ export function createRingParticles(body: Body, seed: number): THREE.Points | nu
   return new THREE.Points(makeGeometry(positions, colors, scales), material);
 }
 
-/** A dotted white unit circle in the XZ plane; scale it to set the orbit radius. */
-export function createOrbitRing(segments = 540): THREE.Points {
+/** A dotted white orbit path (a unit circle in the XZ plane by default); scale it to size. */
+export function createOrbitRing(points: readonly THREE.Vector3[] = unitCircle(540)): THREE.Points {
+  const segments = points.length;
   const positions = new Float32Array(segments * 3);
   const colors = new Float32Array(segments * 3).fill(1);
   const scales = new Float32Array(segments).fill(1);
-  for (let i = 0; i < segments; i++) {
-    const a = (i / segments) * Math.PI * 2;
-    positions.set([Math.cos(a), 0, Math.sin(a)], i * 3);
-  }
+  points.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
   const material = createParticleMaterial({
     size: 0.1,
     opacity: 0.7,
@@ -209,14 +207,20 @@ export function createOrbitRing(segments = 540): THREE.Points {
   return new THREE.Points(makeGeometry(positions, colors, scales), material);
 }
 
-/** A thin continuous line under the dotted orbit, so the path reads even when zoomed out. */
-export function createOrbitLine(segments = 256): THREE.LineLoop {
-  const points = Array.from({ length: segments }, (_, i) => {
+/** Points around a circle of radius 1 in the XZ plane. */
+export function unitCircle(segments: number): THREE.Vector3[] {
+  return Array.from({ length: segments }, (_, i) => {
     const a = (i / segments) * Math.PI * 2;
     return new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
   });
+}
+
+/** A thin continuous line under the dotted orbit, so the path reads even when zoomed out. */
+export function createOrbitLine(
+  points: readonly THREE.Vector3[] = unitCircle(256),
+): THREE.LineLoop {
   return new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.BufferGeometry().setFromPoints([...points]),
     new THREE.LineBasicMaterial({
       color: 0xffffff,
       transparent: true,

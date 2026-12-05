@@ -1,7 +1,7 @@
 /**
  * Body data. Physical values from NASA's planetary fact sheets.
- * Mean longitudes at J2000 come from JPL's "Approximate Positions of the Planets" (Standish).
- * Phase 1 uses circular orbits; Phase 3 replaces this with full Keplerian elements.
+ * Planet positions come from @palmorrery/orbital (JPL Keplerian elements); `orbit` here is
+ * only the size of each path in the scene. The Moon still uses a simple circular orbit.
  */
 export type Surface = 'sun' | 'rocky' | 'banded' | 'earth' | 'icy';
 

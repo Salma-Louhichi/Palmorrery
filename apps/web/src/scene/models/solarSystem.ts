@@ -1,3 +1,11 @@
+import {
+  DAYS_PER_CENTURY,
+  heliocentricAt,
+  orbitPath,
+  PLANET_ELEMENTS,
+  type PlanetId,
+  type Vec3,
+} from '@palmorrery/orbital';
 import * as THREE from 'three';
 import { BODIES, MOON, meanLongitude, type Body } from '../bodies';
 import {
@@ -14,6 +22,19 @@ const numberFormat = new Intl.NumberFormat('en-US');
 
 /** Asteroid belt between Mars and Jupiter, as a fraction of its fully spread radius. */
 const BELT_ORBIT = 34.5;
+
+/** The JPL elements for a body, if it is a planet. */
+const elementsFor = (body: Body) =>
+  body.id in PLANET_ELEMENTS
+    ? { id: body.id as PlanetId, ...PLANET_ELEMENTS[body.id as PlanetId] }
+    : null;
+
+/**
+ * Heliocentric ecliptic position (AU, z towards ecliptic north) to scene axes (y up), in units
+ * of the orbit's semi-major axis, so scaling by the scene orbit radius keeps the true shape.
+ */
+const toScene = (v: Vec3, a: number, out = new THREE.Vector3()) =>
+  out.set(v.x / a, v.z / a, -v.y / a);
 
 function partFor(body: Body, object: THREE.Object3D): Part {
   return {
@@ -53,10 +74,14 @@ export function createSolarSystem(): Model {
     }
     if (body.surface === 'sun') object.add(createGlow('#ffb347', body.radius * 6));
 
-    if (body.orbit > 0) {
-      // The white path the planet travels on: dotted ring over a faint continuous line.
+    const elements = elementsFor(body);
+    if (body.orbit > 0 && elements) {
+      // The white path the planet travels on: its real ellipse, tilted by its real
+      // inclination, as a dotted ring over a faint continuous line.
+      const shape = (n: number) =>
+        orbitPath(elements.id, 0, n).map((v) => toScene(v, elements.at.a));
       const path = new THREE.Group();
-      path.add(createOrbitLine(), createOrbitRing());
+      path.add(createOrbitLine(shape(256)), createOrbitRing(shape(540)));
       root.add(path);
       orbits.push({ path, orbit: body.orbit });
     }
@@ -103,7 +128,8 @@ export function createSolarSystem(): Model {
   return {
     id: 'solar-system',
     title: 'Solar System',
-    subtitle: 'Sizes and distances not to scale. Planet positions follow the date below.',
+    subtitle:
+      'Real planet positions for the date below, from NASA JPL orbital data. Sizes and distances not to scale.',
     root,
     parts,
     ...collectMaterials(root),
@@ -119,16 +145,20 @@ export function createSolarSystem(): Model {
           part.object.position.set(0, 0, 0);
           return;
         }
-        const r = radiusFor(body.orbit, explode);
-        const a = meanLongitude(body, simDays);
-        part.object.position.set(r * Math.cos(a), 0, -r * Math.sin(a));
+        const elements = elementsFor(body);
+        if (!elements) return;
+        // Real position for the date from JPL's elements, at this model's (compressed) scale.
+        const v = heliocentricAt(elements.id, simDays / DAYS_PER_CENTURY);
+        toScene(v, elements.at.a, part.object.position).multiplyScalar(
+          radiusFor(body.orbit, explode),
+        );
       });
 
       const earth = parts[earthIndex]?.object.position;
       if (earth) {
         const r = THREE.MathUtils.lerp(2.1, MOON.orbit, explode);
         const a = meanLongitude(MOON, simDays);
-        moonObject.position.set(earth.x + r * Math.cos(a), 0, earth.z - r * Math.sin(a));
+        moonObject.position.set(earth.x + r * Math.cos(a), earth.y, earth.z - r * Math.sin(a));
       }
 
       for (const { path, orbit } of orbits) path.scale.setScalar(radiusFor(orbit, explode));

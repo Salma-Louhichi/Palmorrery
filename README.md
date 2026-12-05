@@ -72,7 +72,25 @@ Webcam ─► MediaPipe HandLandmarker ─► @palmorrery/gesture-engine ─► 
   - **Rule-based classifier** with **hysteresis** for pinch, so it doesn't flicker at the threshold.
   - **Debouncing.** A gesture must be held for 120 ms before it counts.
   - **One Euro filter** (Casiez et al., CHI 2012). It removes jitter when your hand is still and adds very little lag when it moves.
+- **`packages/orbital`**: planet positions for any date, from JPL's Keplerian elements (Standish, valid 1800–2050). It turns the date into Julian centuries, works out each element from its value at J2000 plus its rate of change, solves Kepler's equation with Newton–Raphson (to 1e-8, tested up to e = 0.999), and rotates the orbit into the J2000 ecliptic frame. The scene draws each planet's real ellipse and inclination, with distances compressed so everything fits on screen. See [accuracy](#orbit-accuracy).
 - **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests unless you turn on the recitation.
+
+### Orbit accuracy
+
+The tests compare 80 positions (8 planets × 10 dates between 1810 and 2049) with **NASA JPL Horizons**. The Horizons data was fetched once by [`packages/orbital/scripts/fetch-horizons.mjs`](packages/orbital/scripts/fetch-horizons.mjs) and committed, so CI runs offline. Worst error measured:
+
+| Planet  | Longitude | Latitude | Distance   |
+| ------- | --------- | -------- | ---------- |
+| Mercury | 17″       | 2″       | 1,400 km   |
+| Venus   | 19″       | 1″       | 3,700 km   |
+| Earth   | 15″       | 3″       | 5,800 km   |
+| Mars    | 50″       | 1″       | 26,000 km  |
+| Jupiter | 419″      | 8″       | 544,000 km |
+| Saturn  | 611″      | 20″      | 1.8 M km   |
+| Uranus  | 85″       | 3″       | 1.2 M km   |
+| Neptune | 45″       | 1″       | 870,000 km |
+
+That is at worst about 0.17° on the sky, on the same order as the errors JPL publishes for these elements. Jupiter and Saturn are the furthest off because the simple elements leave out how the two pull on each other.
 
 ## Run it locally
 
