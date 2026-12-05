@@ -139,4 +139,22 @@ describe('GestureController', () => {
     expect(scene.setCameraDistance).toHaveBeenLastCalledWith(50);
     expect(scene.setExplodeTarget).not.toHaveBeenCalled();
   });
+
+  it('keeps a zoom made with the wheel instead of snapping back to the two-hand zoom', () => {
+    // A scene whose distance really changes, like the real camera.
+    const scene = fakeScene();
+    vi.mocked(scene.setCameraDistance).mockImplementation(
+      (d: number) => (scene.cameraDistance = d),
+    );
+    const c = new GestureController(scene);
+    c.update(state(hand('open'), 0.4), 0.016, toScreen);
+    expect(scene.cameraDistance).toBe(100);
+
+    scene.cameraDistance = 60; // the user zooms in with the wheel, hands still in view
+    c.update(state(hand('open'), 0.4), 0.016, toScreen);
+    expect(scene.cameraDistance).toBe(60);
+
+    c.update(state(hand('open'), 0.8), 0.016, toScreen); // hands apart: zoom in from there
+    expect(scene.cameraDistance).toBe(30);
+  });
 });

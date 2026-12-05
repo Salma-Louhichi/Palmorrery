@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createStarfield } from './particles';
 import { damp, type Model, type Part } from './models/types';
+import { ViewMemory } from './ViewMemory';
 
 const MAX_TILT = 0.9;
 const FADE_SPEED = 3;
@@ -79,6 +80,8 @@ export class Stage {
   private labelsVisible = true;
 
   private camTween: CameraTween | null = null;
+  private readonly views = new ViewMemory(safeStorage());
+  private lastViewSave = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -162,12 +165,17 @@ export class Stage {
     const { distance, elevation } = model.view;
     this.controls.minDistance = distance * 0.12;
     this.controls.maxDistance = distance * 3;
-    const to = new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance);
+    // Go back to the view the user left this model in, if any; otherwise the default view.
+    const saved = this.views.get(model.id);
+    const to = saved
+      ? new THREE.Vector3(...saved.position)
+      : new THREE.Vector3(0, Math.sin(elevation) * distance, Math.cos(elevation) * distance);
+    const toTarget = saved ? new THREE.Vector3(...saved.target) : new THREE.Vector3();
     if (instant) {
-      this.controls.target.set(0, 0, 0);
+      this.controls.target.copy(toTarget);
       this.camera.position.copy(to);
     } else {
-      this.tweenCamera(to, new THREE.Vector3(), 1.2);
+      this.tweenCamera(to, toTarget, 1.2);
     }
 
     this.buildLabels();
@@ -211,6 +219,7 @@ export class Stage {
 
   resetView(): void {
     const model = this.model;
+    this.views.clear(model.id);
     this.yawTarget = 0;
     this.tiltTarget = 0;
     this.release();
@@ -412,6 +421,7 @@ export class Stage {
     this.controls.update();
     this.camera.updateMatrixWorld();
     this.pivot.updateMatrixWorld(true);
+    this.rememberView(time);
 
     this.applyPulls(model, dt);
 
@@ -437,6 +447,15 @@ export class Stage {
 
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
+  }
+
+  /** Saves the current zoom, pan and angle for this model, a few times a second at most. */
+  private rememberView(time: number): void {
+    if (this.camTween || time - this.lastViewSave < 0.25) return;
+    this.lastViewSave = time;
+    const p = this.camera.position;
+    const t = this.controls.target;
+    this.views.set(this.model.id, { position: [p.x, p.y, p.z], target: [t.x, t.y, t.z] });
   }
 
   private applyPulls(model: Model, dt: number): void {
@@ -519,5 +538,13 @@ export class Stage {
       const shiftX = dx < -0.3 ? '-100%' : dx > 0.3 ? '0%' : '-50%';
       label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shiftX}, -50%)`;
     }
+  }
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
   }
 }

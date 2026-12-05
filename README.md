@@ -41,6 +41,8 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 
 Keys: `1`–`4` jump to a model, arrows pan (`Shift` + arrows rotate), `+` `−` zoom, `T` guided tour, `M` recitation, `C` captions, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back. Deep links: `?mode=mouse&model=4&explode=1`.
 
+Each model remembers where you left the camera (zoom, pan and angle), even after a reload. The compass button or `R` puts it back to the default view.
+
 ### Quran recitation and captions
 
 Turning on **Quran recitation** plays verses that speak about the model on screen, recited by Mishary Alafasy. For example, it plays _"all [heavenly bodies] in an orbit are swimming"_ (21:33) for the Solar System, _"We are [its] expander"_ (51:47) for the Milky Way, and _"made the sun a burning lamp"_ (71:16) for the Sun. Switching models switches the verses.

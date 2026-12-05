@@ -10,6 +10,30 @@
     <meta name="theme-color" content="#060914" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Palmorrery: the solar system in the palm of your hand</title>
+    <!--
+      Shown before any CSS or JS: a dark page, with the content hidden until the styles and
+      fonts are ready (main.ts adds .ready), so the unstyled page never flashes.
+    -->
+    <style>
+      html {
+        background: #060914;
+        color-scheme: dark;
+      }
+      body {
+        opacity: 0;
+      }
+      body.ready {
+        opacity: 1;
+        transition: opacity 0.35s ease;
+      }
+    </style>
+    <noscript
+      ><style>
+        body {
+          opacity: 1;
+        }
+      </style></noscript
+    >
   </head>
   <body>
     <video id="video" class="backdrop" playsinline muted hidden></video>

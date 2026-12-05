@@ -60,6 +60,21 @@ let recitationPlaying = false;
 /** Set when the caption language came from location detection, for the one-time notice. */
 let detected: { country: string; lang: CaptionLang } | null = null;
 
+// Reveal the page once the styles (already applied by the imports above) and the fonts are
+// ready, so it never flashes unstyled or swaps fonts in front of the user. Never wait long.
+void Promise.race([
+  Promise.all(
+    [
+      '330 1em "Fraunces Variable"',
+      'italic 300 1em "Fraunces Variable"',
+      '1em "Space Grotesk Variable"',
+    ].map((font) => document.fonts.load(font)),
+  ),
+  new Promise((resolve) => setTimeout(resolve, 1500)),
+])
+  .catch(() => undefined)
+  .then(() => document.body.classList.add('ready'));
+
 const hud = new Hud();
 new HandDemos();
 const engine = new GestureEngine();

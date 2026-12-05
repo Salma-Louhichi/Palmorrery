@@ -55,6 +55,8 @@ export class GestureController {
   private prevGesture: Gesture = 'none';
   private grabbed: string | null = null;
   private zoomAnchor: { handDistance: number; cameraDistance: number } | null = null;
+  /** Camera distance this controller last set, to notice zooms made some other way. */
+  private lastZoom: number | null = null;
 
   constructor(
     private readonly scene: SceneActions,
@@ -68,24 +70,29 @@ export class GestureController {
       this.endGrab();
       this.prevGesture = 'none';
       this.zoomAnchor = null;
+      this.lastZoom = null;
       return { mode: 'hidden', x: 0, y: 0 };
     }
 
     // Two hands: zoom. Moving the hands apart brings the camera closer.
     if (state.twoHandDistance !== null) {
       this.endGrab();
-      if (!this.zoomAnchor) {
-        this.zoomAnchor = {
-          handDistance: state.twoHandDistance,
-          cameraDistance: this.scene.cameraDistance,
-        };
+      const current = this.scene.cameraDistance;
+      // Start from the current zoom, and start again if the wheel or buttons changed it,
+      // so two-hand zoom builds on the user's zoom instead of snapping it back.
+      const changedElsewhere =
+        this.lastZoom !== null && Math.abs(current - this.lastZoom) > this.lastZoom * 0.01;
+      if (!this.zoomAnchor || changedElsewhere) {
+        this.zoomAnchor = { handDistance: state.twoHandDistance, cameraDistance: current };
       }
       const ratio = this.zoomAnchor.handDistance / Math.max(state.twoHandDistance, 1e-3);
       this.scene.setCameraDistance(this.zoomAnchor.cameraDistance * ratio);
+      this.lastZoom = this.scene.cameraDistance;
       this.prevGesture = hand.gesture;
       return { mode: 'hidden', x: 0, y: 0 };
     }
     this.zoomAnchor = null;
+    this.lastZoom = null;
 
     const gesture = hand.gesture;
     const started = gesture !== this.prevGesture;
