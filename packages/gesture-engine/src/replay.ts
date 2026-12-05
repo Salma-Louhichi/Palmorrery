@@ -212,3 +212,48 @@ export function scoreReplay(
   });
   return { windows, accuracy: scored ? correct / scored : 0, confusion };
 }
+
+/**
+ * The gestures shown, in order, ignoring flickers shorter than `minMs` (a hand passing through
+ * a pose on its way to another one) and merging repeats.
+ */
+export function gestureSequence(states: readonly GestureState[], minMs = 400): Gesture[] {
+  const out: Gesture[] = [];
+  for (const s of timeline(states)) {
+    if (s.to - s.from < minMs) continue;
+    if (out.at(-1) !== s.gesture) out.push(s.gesture);
+  }
+  return out;
+}
+
+/** The asked gestures in order, with repeats merged. */
+export function labelSequence(labels: readonly LabelWindow[]): Gesture[] {
+  return labels.map((l) => l.gesture).filter((g, i, all) => g !== all[i - 1]);
+}
+
+export interface AlignedScore extends ReplayScore {
+  /**
+   * The smallest delay after the prompts (ms) that gives the best score. The true reaction
+   * time is between this and this plus the grace period.
+   */
+  reactionMs: number;
+}
+
+/**
+ * Scores a session allowing for the person's reaction time: people read a prompt and then
+ * move, so their pose lags the prompt by a second or so. Tries every delay up to `maxLagMs`
+ * and keeps the best. The bound stops a large shift from hiding real mistakes.
+ */
+export function scoreWithReaction(
+  labels: readonly LabelWindow[],
+  states: readonly GestureState[],
+  { maxLagMs = 2500, stepMs = 100, graceMs = 700 } = {},
+): AlignedScore {
+  let best: AlignedScore = { ...scoreReplay(labels, states, graceMs), reactionMs: 0 };
+  for (let lag = stepMs; lag <= maxLagMs; lag += stepMs) {
+    const shifted = labels.map((l) => ({ ...l, from: l.from + lag, to: l.to + lag }));
+    const score = scoreReplay(shifted, states, graceMs);
+    if (score.accuracy > best.accuracy) best = { ...score, reactionMs: lag };
+  }
+  return best;
+}

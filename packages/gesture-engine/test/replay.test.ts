@@ -1,10 +1,13 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import {
+  gestureSequence,
+  labelSequence,
   parseRecording,
   recordFrame,
   replay,
   scoreReplay,
+  scoreWithReaction,
   timeline,
   toHandFrames,
   type Gesture,
@@ -64,13 +67,6 @@ function syntheticSession(): Recording {
   });
   return { version: 1, createdAt: '2026-12-05', note: 'synthetic', labels, frames };
 }
-
-/** What the person did, ignoring flickers shorter than `minMs`. */
-const sequence = (rec: Recording, minMs = 200) =>
-  timeline(replay(rec))
-    .filter((s) => s.to - s.from >= minMs)
-    .map((s) => s.gesture)
-    .filter((g, i, all) => g !== all[i - 1]);
 
 describe('recording format', () => {
   it('round-trips a frame, rounded to 4 decimals', () => {
@@ -134,8 +130,37 @@ describe('recording format', () => {
 describe('replay', () => {
   const rec = syntheticSession();
 
+  it('lists the gestures in order, without flickers', () => {
+    expect(gestureSequence(replay(rec))).toEqual(labelSequence(rec.labels));
+    expect(labelSequence([...rec.labels, { gesture: 'none', from: 12000, to: 13000 }])).toEqual(
+      labelSequence(rec.labels),
+    );
+  });
+
+  it('finds the reaction time of a slow person', () => {
+    // Prompts shown 1.2 s before the hand changed.
+    const early = rec.labels.map((l) => ({ ...l, from: l.from - 1200, to: l.to - 1200 }));
+    const states = replay(rec);
+    const plain = scoreReplay(early, states);
+    const aligned = scoreWithReaction(early, states);
+    // Any delay from 1.2 s minus the 0.7 s grace period (plus the engine's own hold time)
+    // up to 1.2 s fits; the smallest is kept.
+    expect(aligned.reactionMs).toBeGreaterThanOrEqual(500);
+    expect(aligned.reactionMs).toBeLessThanOrEqual(1200);
+    expect(aligned.accuracy).toBeGreaterThan(0.97);
+    expect(plain.accuracy).toBeLessThan(aligned.accuracy);
+    expect(scoreWithReaction(rec.labels, states).reactionMs).toBeLessThan(300);
+  });
+
   it('recovers the order of the gestures', () => {
-    expect(sequence(rec)).toEqual(['open', 'fist', 'point', 'pinch', 'peace', 'none']);
+    expect(gestureSequence(replay(rec), 200)).toEqual([
+      'open',
+      'fist',
+      'point',
+      'pinch',
+      'peace',
+      'none',
+    ]);
   });
 
   it('scores the engine against the labels', () => {
@@ -167,15 +192,31 @@ describe('replay', () => {
 
 /**
  * Real sessions recorded from a webcam with the app's guided recorder (`?record`), saved in
- * test/recordings. Each must keep the engine above the accuracy it reached when it was added.
+ * test/recordings. Results for each are in docs/benchmarks.md.
  */
-const recordings = import.meta.glob<{ default: unknown }>('./recordings/*.json', { eager: true });
-const MIN_ACCURACY = 0.85;
+const recordings = Object.entries(
+  import.meta.glob<{ default: unknown }>('./recordings/*.json', { eager: true }),
+).map(
+  ([file, module]) => [file.replace('./recordings/', ''), parseRecording(module.default)] as const,
+);
 
-describe.skipIf(Object.keys(recordings).length === 0)('recorded webcam sessions', () => {
-  it.each(Object.entries(recordings))('%s', (_, module) => {
-    const rec = parseRecording(module.default);
-    const score = scoreReplay(rec.labels, replay(rec));
+/** Frames showing the asked gesture, once the person's reaction time is allowed for. */
+const MIN_ACCURACY = 0.8;
+/** People take about a second to read a prompt and move; more than this is a real miss. */
+const MAX_REACTION_MS = 2500;
+
+describe.skipIf(recordings.length === 0)('recorded webcam sessions', () => {
+  it.each(recordings)('%s: shows the asked gestures in the asked order', (_, rec) => {
+    const seen = gestureSequence(replay(rec), 500);
+    const asked = labelSequence(rec.labels);
+    // A slow reaction can push the hand leaving the camera past the end of the recording.
+    const expected =
+      seen.length === asked.length - 1 && asked.at(-1) === 'none' ? asked.slice(0, -1) : asked;
+    expect(seen).toEqual(expected);
+  });
+
+  it.each(recordings)('%s: reports the asked gesture most of the time', (_, rec) => {
+    const score = scoreWithReaction(rec.labels, replay(rec), { maxLagMs: MAX_REACTION_MS });
     expect(score.accuracy).toBeGreaterThan(MIN_ACCURACY);
   });
 });

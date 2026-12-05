@@ -29,7 +29,7 @@ export const SCRIPT: readonly ScriptStep[] = [
   { gesture: 'peace', prompt: 'Peace sign: index and middle up', ms: 3500 },
   { gesture: 'open', prompt: 'Open hand, and slowly tilt it side to side', ms: 4000 },
   { gesture: 'fist', prompt: 'Fist again, moving it around', ms: 3500 },
-  { gesture: 'none', prompt: 'Take your hand out of view', ms: 2500 },
+  { gesture: 'none', prompt: 'Take your hand out of view', ms: 4000 },
 ];
 
 export interface RecordingProgress {
@@ -137,7 +137,12 @@ export class RecorderPanel {
       return;
     }
     this.prompt.textContent = p.step?.prompt ?? '';
-    this.detail.textContent = `Step ${p.index + 1} of ${SCRIPT.length} · ${Math.ceil(p.remaining)} s · ${session.frameCount} frames`;
+    // Showing what comes next shortens the person's reaction, so the labels fit better.
+    const next = SCRIPT[p.index + 1];
+    this.detail.textContent =
+      next && p.remaining < 1.5
+        ? `Next: ${next.prompt}`
+        : `Step ${p.index + 1} of ${SCRIPT.length} · ${Math.ceil(p.remaining)} s · ${session.frameCount} frames`;
     this.button.textContent = 'Cancel';
   }
 

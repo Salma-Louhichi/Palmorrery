@@ -10,14 +10,18 @@ export { GestureEngine, DEFAULT_ENGINE_OPTIONS } from './engine';
 export type { GestureEngineOptions } from './engine';
 export {
   RECORDING_VERSION,
+  gestureSequence,
+  labelSequence,
   parseRecording,
   recordFrame,
   replay,
   scoreReplay,
+  scoreWithReaction,
   timeline,
   toHandFrames,
 } from './replay';
 export type {
+  AlignedScore,
   LabelWindow,
   RecordedFrame,
   RecordedHand,
