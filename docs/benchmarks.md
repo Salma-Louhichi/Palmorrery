@@ -35,9 +35,22 @@ Rows are the gesture that was asked for; columns are what the engine reported.
 
 Almost every error falls on the gesture that came just before in the script (fist → open, point → fist, pinch → point). That is what a late reaction looks like. It is not a pair of gestures the engine mixes up in general.
 
+### Fist roll, used to tune the time twist
+
+How far the fist rolls when the person is _not_ trying to turn it:
+
+| Session  | Fist held still |       Fist moved around |
+| -------- | --------------: | ----------------------: |
+| 21-00-23 |              5° | 55° (hand leaving view) |
+| 21-01-00 |              6° |                       – |
+| 21-02-10 |              6° |                      7° |
+| 21-04-29 |              1° |                     19° |
+
+A dash means the fist was not held long enough to measure. The time twist starts at 25°, above all of these apart from the hand dropping out of view at the very end of one session.
+
 ### What to improve
 
-- **Pinch → point.** This is the largest error. In session 21-01-00 a held pinch also dropped to "point" once, for about 0.4 s, which is a real flicker. Pinch is the only gesture with hysteresis on its threshold. A slightly wider release threshold should fix it; check it against these recordings before changing it.
+- **Pinch → point.** This is the largest error, and nearly all of it is reaction time. Session 21-01-00 also shows a held pinch turning into "point" for about 0.5 s. The landmarks show this was not a flicker: the thumb–index distance went from 0.12 to 0.74 palm sizes, and the index finger straightened fully, before the person pinched again. The engine was right, so the thresholds were not changed. Widening them to hide this would make a real point harder to recognise.
 - **No hand → fist.** When the hand drops out of view it curls for a moment, and the engine reports a short fist before losing the hand. This could shrink or pull a model by mistake at the end of a gesture.
 - **Recorder.** The last "no hand" step was too short for slow reactions, and two sessions end before the hand leaves. The step is now 4 s, and the recorder previews the next prompt 1.5 s before it starts, to shorten reaction times in new sessions.
 
