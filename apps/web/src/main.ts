@@ -21,6 +21,7 @@ import { Stage } from './scene/Stage';
 import { coverMap } from './tracking/coverMap';
 import { HandOverlay } from './tracking/HandOverlay';
 import type { HandTracker } from './tracking/HandTracker';
+import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
 import { Tour } from './ui/Tour';
 
@@ -60,6 +61,7 @@ let recitationPlaying = false;
 let detected: { country: string; lang: CaptionLang } | null = null;
 
 const hud = new Hud();
+new HandDemos();
 const engine = new GestureEngine();
 const handOverlay = new HandOverlay($('hand'));
 const video = $<HTMLVideoElement>('video');

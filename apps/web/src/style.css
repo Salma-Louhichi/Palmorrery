@@ -482,6 +482,83 @@ button {
   content: ' −';
 }
 
+.gestures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.gestures li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gestures b {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.gestures small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+/* Animated hand: the same gold skeleton as the live hand overlay. */
+.hand-demo {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  background: rgba(246, 179, 92, 0.04);
+}
+
+.hand-demo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hand-demo .bones {
+  fill: none;
+  stroke: rgba(244, 170, 80, 0.9);
+  stroke-width: 0.075;
+  stroke-linecap: round;
+}
+
+.hand-demo .cursor {
+  display: none;
+}
+
+.hand-demo .cursor.ring {
+  display: block;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 0.07;
+}
+
+.hand-demo .cursor.dot {
+  display: block;
+  fill: var(--gold);
+  filter: drop-shadow(0 0 0.08px var(--gold));
+}
+
+.hand-demo .joints {
+  fill: none;
+  stroke: #ffd9a0;
+  stroke-width: 0.14;
+  stroke-linecap: round;
+}
+
 .legend {
   display: grid;
   gap: 5px;
