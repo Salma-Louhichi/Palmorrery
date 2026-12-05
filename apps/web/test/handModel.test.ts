@@ -1,3 +1,4 @@
+import { twistRate } from '../src/controller/GestureController';
 import {
   classify,
   extractFeatures,
@@ -44,6 +45,7 @@ describe('gesture demos', () => {
     open: 'open',
     fist: 'fist',
     tilt: 'open',
+    twist: 'fist',
     point: 'point',
     pinch: 'pinch',
     peace: 'peace',
@@ -55,6 +57,14 @@ describe('gesture demos', () => {
       for (const h of demoFrame(name, DEMO_STILL[name])) expect(gestureOf(h.params)).toBe(gesture);
     });
   }
+
+  it('turns the fist far enough both ways to move through time', () => {
+    const rolls = [1, 3].map((t) => demoFrame('twist', t)[0]!.params.roll);
+    expect(twistRate(rolls[0]!)).not.toBe(0);
+    expect(Math.sign(twistRate(rolls[0]!))).toBe(-Math.sign(twistRate(rolls[1]!)));
+    for (const r of rolls)
+      expect(gestureOf({ curl: [1, 1, 1, 1, 1], spread: 0, pinch: 0, roll: r })).toBe('fist');
+  });
 
   it('animates: the open demo starts closed and opens', () => {
     expect(gestureOf(demoFrame('open', 0)[0]!.params)).toBe('fist');

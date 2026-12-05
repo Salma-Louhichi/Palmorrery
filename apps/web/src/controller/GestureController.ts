@@ -14,6 +14,8 @@ export interface SceneActions {
   pullOut(id: string, x: number, y: number): void;
   release(): void;
   nextModel(): void;
+  /** Run time at this many days per second (negative = backwards), or null to stop. */
+  scrubTime(daysPerSecond: number | null): void;
 }
 
 export type CursorMode = 'hidden' | 'point' | 'pinch';
@@ -31,13 +33,37 @@ export interface ControllerTuning {
   rollDeadzone: number;
   /** Spin speed per radian of tilt beyond the deadzone (rad/s). */
   rollSpeed: number;
+  /** A fist must turn this far (radians) from where it started before time moves. */
+  twistDeadzone: number;
+  /** Turn (radians) at which time runs at full speed. */
+  twistFull: number;
+  /** Time speed at full turn, days per second. It starts at 1 day/s past the deadzone. */
+  twistMaxDaysPerSecond: number;
 }
 
 export const DEFAULT_TUNING: ControllerTuning = {
   opennessRange: [0.3, 0.9],
   rollDeadzone: 0.3,
   rollSpeed: 1.6,
+  // A still fist rolls by up to 6° and a fist moved around by up to 19° in the recorded
+  // sessions, so 25° ignores both.
+  twistDeadzone: 25 * (Math.PI / 180),
+  twistFull: 90 * (Math.PI / 180),
+  twistMaxDaysPerSecond: 3652.5,
 };
+
+/**
+ * Days per second for a fist turned by `twist` radians from where it started. Clockwise as
+ * seen on screen (the mirrored video) goes forward in time. Speed grows exponentially with
+ * the turn, from 1 day/s to `twistMaxDaysPerSecond`, so both days and centuries are reachable.
+ */
+export function twistRate(twist: number, t: ControllerTuning = DEFAULT_TUNING): number {
+  const beyond = Math.abs(twist) - t.twistDeadzone;
+  if (beyond <= 0) return 0;
+  const u = Math.min(1, beyond / (t.twistFull - t.twistDeadzone));
+  // The camera image is mirrored on screen, so clockwise on screen is a decreasing roll.
+  return -Math.sign(twist) * t.twistMaxDaysPerSecond ** u;
+}
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -45,7 +71,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * Maps gesture state to scene actions.
  *
  * - open hand: openness drives the exploded view; tilting it spins the model
- * - fist: assemble (explode → 0)
+ * - fist: assemble (explode → 0); turning the fist like a dial moves through time
  * - point: select the part under the index fingertip
  * - pinch: grab the part under the pinch and pull it out; it follows the pinch until released
  * - peace: next model
@@ -57,6 +83,9 @@ export class GestureController {
   private zoomAnchor: { handDistance: number; cameraDistance: number } | null = null;
   /** Camera distance this controller last set, to notice zooms made some other way. */
   private lastZoom: number | null = null;
+  /** Roll of the fist when it closed: the dial's zero. */
+  private fistRoll: number | null = null;
+  private scrubbing = false;
 
   constructor(
     private readonly scene: SceneActions,
@@ -68,6 +97,7 @@ export class GestureController {
     const hand = state?.primary;
     if (!state || !hand) {
       this.endGrab();
+      this.endScrub();
       this.prevGesture = 'none';
       this.zoomAnchor = null;
       this.lastZoom = null;
@@ -77,6 +107,7 @@ export class GestureController {
     // Two hands: zoom. Moving the hands apart brings the camera closer.
     if (state.twoHandDistance !== null) {
       this.endGrab();
+      this.endScrub();
       const current = this.scene.cameraDistance;
       // Start from the current zoom, and start again if the wheel or buttons changed it,
       // so two-hand zoom builds on the user's zoom instead of snapping it back.
@@ -99,6 +130,7 @@ export class GestureController {
     let cursor: CursorState = { mode: 'hidden', x: 0, y: 0 };
 
     if (gesture !== 'pinch') this.endGrab();
+    if (gesture !== 'fist') this.endScrub();
 
     switch (gesture) {
       case 'open':
@@ -111,9 +143,14 @@ export class GestureController {
         }
         break;
       }
-      case 'fist':
+      case 'fist': {
         this.scene.setExplodeTarget(0);
+        if (started || this.fistRoll === null) this.fistRoll = hand.roll;
+        const rate = twistRate(hand.roll - this.fistRoll, t);
+        if (rate !== 0 || this.scrubbing) this.scene.scrubTime(rate === 0 ? null : rate);
+        this.scrubbing = rate !== 0;
         break;
+      }
       case 'point': {
         const p = toScreen(hand.indexTip);
         cursor = { mode: 'point', ...p };
@@ -138,6 +175,13 @@ export class GestureController {
 
     this.prevGesture = gesture;
     return cursor;
+  }
+
+  private endScrub(): void {
+    this.fistRoll = null;
+    if (!this.scrubbing) return;
+    this.scrubbing = false;
+    this.scene.scrubTime(null);
   }
 
   private endGrab(): void {

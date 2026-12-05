@@ -22,10 +22,13 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 | Open hand (slowly)  | Expand the exploded view                    |
 | Fist                | Put the model back together                 |
 | Tilt your open hand | Rotate the model                            |
+| Twist your fist     | Travel in time (Solar System)               |
 | Point               | Inspect the part under your fingertip       |
 | Pinch               | Grab a part and pull it out; it follows you |
 | Peace sign          | Next model                                  |
 | Two hands           | Zoom                                        |
+
+**Travelling in time.** Make a fist and turn it like a dial: clockwise (as you see it on screen) moves forward in time, anticlockwise goes back, and the further you turn, the faster it goes, from 1 day to 10 years per second. The turn is measured from where your fist closed, so a fist that is already tilted does nothing. It starts at 25°, because a fist held still rolls by up to 6° and a fist moved around by up to 19° in the [recorded sessions](docs/benchmarks.md). Planet positions are most accurate between 1800 and 2050.
 
 ### Mouse, trackpad and touch (like a map)
 

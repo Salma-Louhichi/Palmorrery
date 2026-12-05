@@ -184,7 +184,7 @@ palmorrery/
 - [x] Kepler's equation solved with Newton–Raphson (tolerance 1e-8, with tests for high eccentricity)
 - [x] Orbital plane → heliocentric ecliptic coordinates → scene coordinates (with a visual distance compression such as `log` or `pow(r, 0.5)`, labelled "distances not to scale")
 - [x] Draw true elliptical, inclined orbit paths from the elements
-- [ ] Time controller: play, pause, speed (1 day/s … 10 years/s), "now", date picker; **wrist rotation scrubs time**
+- [ ] Time controller: play, pause, speed (1 day/s … 10 years/s), "now", date picker; **wrist rotation scrubs time** (done: play, pause, speed and the fist twist; not yet "now" and a date picker)
 - [x] Validation: fetch ~50 reference positions from JPL Horizons once with a script, commit them as fixtures, and assert the error is below the documented Standish tolerance
 - [ ] Earth's Moon (simplified) and Galilean moons (optional)
 - [ ] Event presets: "Next opposition of Mars", "Great Conjunction 2020", "Today"

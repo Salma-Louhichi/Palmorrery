@@ -2,8 +2,8 @@ import { HAND_CONNECTIONS } from '@palmorrery/gesture-engine';
 import { DEMO_STILL, demoFrame, handLandmarks, type DemoName } from './handModel';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const NAMES: readonly DemoName[] = ['open', 'fist', 'tilt', 'point', 'pinch', 'peace', 'two-hands'];
-const isDemo = (v: string | undefined): v is DemoName => NAMES.includes(v as DemoName);
+/** Every demo has a still frame, so DEMO_STILL is the one list of names. */
+const isDemo = (v: string | undefined): v is DemoName => v !== undefined && v in DEMO_STILL;
 
 interface Item {
   name: DemoName;
@@ -52,7 +52,7 @@ export function demoPaths(name: DemoName, t: number): DemoPaths {
 
 /**
  * Animated gold hand skeletons next to each gesture in the legend, acting the gesture out.
- * Any element with `data-demo="pinch"` (or open, fist, tilt, point, peace, two-hands) gets one.
+ * Any element with `data-demo="pinch"` (or any other name in DEMO_STILL) gets one.
  */
 export class HandDemos {
   private readonly items = new Map<Element, Item>();

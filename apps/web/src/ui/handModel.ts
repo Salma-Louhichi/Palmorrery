@@ -116,7 +116,8 @@ export function handLandmarks(p: HandParams): Vec3[] {
 
 // ---- Animated demos --------------------------------------------------------
 
-export type DemoName = 'open' | 'fist' | 'tilt' | 'point' | 'pinch' | 'peace' | 'two-hands';
+export type DemoName =
+  'open' | 'fist' | 'tilt' | 'twist' | 'point' | 'pinch' | 'peace' | 'two-hands';
 
 /** One hand to draw: its pose, plus where it sits in the icon. */
 export interface DemoHand {
@@ -162,6 +163,11 @@ export function demoFrame(name: DemoName, t: number): DemoHand[] {
       const roll = 1.4 * Math.sign(s) * Math.min(1, Math.abs(s) * 1.4);
       return [hand({ ...OPEN, roll }, { scale: 0.82, dy: -0.2 })];
     }
+    case 'twist': {
+      // A fist turned like a dial: clockwise runs time forward, anticlockwise back.
+      const roll = 0.9 * Math.sin((t / 4) * Math.PI * 2);
+      return [hand({ curl: [1, 1, 1, 1, 1], spread: 0, pinch: 0, roll }, { dy: -0.1 })];
+    }
     case 'point': {
       // Index finger up, tapping towards a part.
       const tap = wave(t, 1.6);
@@ -204,6 +210,7 @@ export const DEMO_STILL: Record<DemoName, number> = {
   open: 2.1,
   fist: 1.3,
   tilt: 1.25,
+  twist: 1,
   point: 0,
   pinch: 1.4,
   peace: 0,

@@ -53,6 +53,8 @@ const store = {
 // ---- State ----------------------------------------------------------------
 
 let playing = true;
+/** Days per second while a fist twist moves through time, else null. */
+let scrubRate: number | null = null;
 let simDays = daysSinceJ2000(new Date());
 let tracker: HandTracker | null = null;
 let gestureState: GestureState | null = null;
@@ -193,6 +195,11 @@ const controller = new GestureController({
   pullOut: (id, x, y) => stage.pullOut(id, x, y),
   release: () => stage.release(),
   nextModel: () => stage.nextModel(1),
+  scrubTime: (rate) => {
+    // Only models that follow the date (the Solar System) have time to move through.
+    scrubRate = rate !== null && stage.model.usesTime ? rate : null;
+    hud.setScrub(scrubRate);
+  },
 });
 
 /** Speed slider is logarithmic: 0 → 1 day/s, 4 → 10,000 days/s. */
@@ -397,7 +404,8 @@ function frame(now: number): void {
 
   if (!tracker) recorder?.update(now, false, null);
   tour?.update(dt);
-  if (playing) simDays += dt * daysPerSecond();
+  if (scrubRate !== null) simDays += dt * scrubRate;
+  else if (playing) simDays += dt * daysPerSecond();
   stage.update(dt, now / 1000, simDays);
 
   hud.setExplode(stage.explodeAmount);

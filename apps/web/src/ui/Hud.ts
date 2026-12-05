@@ -26,6 +26,15 @@ const GESTURE_NAMES: Record<Gesture, string> = {
   peace: 'Peace',
 };
 
+/** "▶▶ 2.4 years/s" or "◀◀ 12 days/s" for a time speed in days per second. */
+export function formatRate(daysPerSecond: number): string {
+  const arrow = daysPerSecond < 0 ? '◀◀' : '▶▶';
+  const d = Math.abs(daysPerSecond);
+  const [value, unit] =
+    d >= 365.25 ? [d / 365.25, 'years'] : d >= 30.44 ? [d / 30.44, 'months'] : [d, 'days'];
+  return `${arrow} ${value < 10 ? value.toFixed(1) : value.toFixed(0)} ${unit}/s`;
+}
+
 /** Short names for the model tabs. */
 const TAB_NAMES: Record<string, string> = {
   'solar-system': 'Solar System',
@@ -61,6 +70,7 @@ export class Hud {
   private readonly info = $('info');
   private readonly perf = $('perf');
   private readonly date = $<HTMLTimeElement>('date');
+  private readonly scrub = $('scrub');
   private readonly cursor = $('cursor');
   private readonly tourText = $('tour-text');
   private readonly soundState = $('sound-state');
@@ -203,6 +213,15 @@ export class Hud {
     this.set('date', text, () => {
       this.date.textContent = text;
       this.date.dateTime = date.toISOString().slice(0, 10);
+    });
+  }
+
+  /** Shows how fast a fist twist is moving time, or hides it with null. */
+  setScrub(daysPerSecond: number | null): void {
+    const text = daysPerSecond === null ? '' : formatRate(daysPerSecond);
+    this.set('scrub', text, () => {
+      this.scrub.hidden = daysPerSecond === null;
+      this.scrub.textContent = text;
     });
   }
 

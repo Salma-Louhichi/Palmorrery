@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Gesture, GestureState, HandState, Vec3 } from '@palmorrery/gesture-engine';
-import { GestureController, type SceneActions } from '../src/controller/GestureController';
+import {
+  DEFAULT_TUNING,
+  GestureController,
+  twistRate,
+  type SceneActions,
+} from '../src/controller/GestureController';
 
 /** Identity-ish screen mapping: normalized → 1000×1000 px. */
 const toScreen = (p: Vec3) => ({ x: p.x * 1000, y: p.y * 1000 });
@@ -16,6 +21,7 @@ function fakeScene(overrides: Partial<SceneActions> = {}) {
     pullOut: vi.fn(),
     release: vi.fn(),
     nextModel: vi.fn(),
+    scrubTime: vi.fn(),
     ...overrides,
   };
 }
@@ -156,5 +162,65 @@ describe('GestureController', () => {
 
     c.update(state(hand('open'), 0.8), 0.016, toScreen); // hands apart: zoom in from there
     expect(scene.cameraDistance).toBe(30);
+  });
+
+  describe('fist twist (time)', () => {
+    const deg = Math.PI / 180;
+
+    it('ignores the small roll of a still or moving fist', () => {
+      expect(twistRate(0)).toBe(0);
+      expect(twistRate(19 * deg)).toBe(0);
+      expect(twistRate(-24 * deg)).toBe(0);
+    });
+
+    it('runs from 1 day/s past the deadzone up to 10 years/s at 90°', () => {
+      expect(Math.abs(twistRate(25.01 * deg))).toBeCloseTo(1, 1);
+      expect(Math.abs(twistRate(90 * deg))).toBeCloseTo(DEFAULT_TUNING.twistMaxDaysPerSecond, 6);
+      expect(Math.abs(twistRate(150 * deg))).toBeCloseTo(DEFAULT_TUNING.twistMaxDaysPerSecond, 6);
+      const mid = Math.abs(twistRate(57.5 * deg));
+      expect(mid).toBeGreaterThan(30);
+      expect(mid).toBeLessThan(100);
+    });
+
+    it('goes forward for clockwise on screen (a decreasing roll in the mirrored image)', () => {
+      expect(twistRate(-60 * deg)).toBeGreaterThan(0);
+      expect(twistRate(60 * deg)).toBeLessThan(0);
+    });
+
+    it('measures the turn from where the fist closed, not from upright', () => {
+      const scene = fakeScene();
+      const c = new GestureController(scene);
+      // A fist that starts already tilted by 40° does not move time…
+      c.update(state(hand('fist', { roll: 40 * deg })), 0.016, toScreen);
+      c.update(state(hand('fist', { roll: 45 * deg })), 0.016, toScreen);
+      expect(scene.scrubTime).not.toHaveBeenCalled();
+      // …until it turns 25° more from there.
+      c.update(state(hand('fist', { roll: 0 })), 0.016, toScreen);
+      expect(scene.scrubTime).toHaveBeenLastCalledWith(expect.any(Number));
+      expect(vi.mocked(scene.scrubTime).mock.lastCall?.[0]).toBeGreaterThan(0);
+      expect(scene.setExplodeTarget).toHaveBeenLastCalledWith(0);
+    });
+
+    it('stops time travel when the fist turns back, opens or the hand leaves', () => {
+      const scene = fakeScene();
+      const c = new GestureController(scene);
+      c.update(state(hand('fist', { roll: 0 })), 0.016, toScreen);
+      c.update(state(hand('fist', { roll: -1 })), 0.016, toScreen);
+      c.update(state(hand('fist', { roll: 0 })), 0.016, toScreen);
+      expect(scene.scrubTime).toHaveBeenLastCalledWith(null);
+
+      c.update(state(hand('fist', { roll: -1 })), 0.016, toScreen);
+      c.update(state(hand('open')), 0.016, toScreen);
+      expect(scene.scrubTime).toHaveBeenLastCalledWith(null);
+
+      c.update(state(hand('fist', { roll: 0 })), 0.016, toScreen);
+      c.update(state(hand('fist', { roll: 1 })), 0.016, toScreen);
+      expect(vi.mocked(scene.scrubTime).mock.lastCall?.[0]).toBeLessThan(0);
+      c.update(state(null), 0.016, toScreen);
+      expect(scene.scrubTime).toHaveBeenLastCalledWith(null);
+      const calls = vi.mocked(scene.scrubTime).mock.calls.length;
+      c.update(state(null), 0.016, toScreen);
+      expect(vi.mocked(scene.scrubTime).mock.calls.length).toBe(calls);
+    });
   });
 });
