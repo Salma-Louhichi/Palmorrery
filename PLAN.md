@@ -163,9 +163,9 @@ palmorrery/
 
 **Goal:** make gestures reliable and prove it.
 
-- [ ] **Landmark recorder:** dev-only button that records `HandFrame[]` to JSON (`?debug=1`)
+- [x] **Landmark recorder:** guided recorder (`?record`) that saves `HandFrame[]` and labelled prompt windows to JSON
 - [ ] Record fixture sessions: each gesture, transitions, fast motion, both hands, poor light
-- [ ] **Replay tests:** feed recorded sessions through the engine in Vitest and assert the gesture timeline (for example "fist from 1.2 s to 2.0 s"). No camera needed.
+- [x] **Replay tests:** feed recorded sessions through the engine in Vitest and assert the gesture timeline (for example "fist from 1.2 s to 2.0 s"). No camera needed.
 - [ ] **E2E:** Playwright launches Chrome with `--use-fake-device-for-media-stream --use-file-for-fake-video-capture=e2e/fixtures/open-close.y4m` (convert your own recorded clip with `ffmpeg`), then asserts the HUD shows `Open` → `Fist`
 - [ ] Per-user calibration: "show open hand, then fist" to set personal thresholds
 - [ ] Handle a lost hand gracefully (fade state, no jumps when it reappears)

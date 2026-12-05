@@ -8,3 +8,21 @@ export type { OneEuroOptions } from './filters';
 export { GestureStabilizer } from './stabilizer';
 export { GestureEngine, DEFAULT_ENGINE_OPTIONS } from './engine';
 export type { GestureEngineOptions } from './engine';
+export {
+  RECORDING_VERSION,
+  parseRecording,
+  recordFrame,
+  replay,
+  scoreReplay,
+  timeline,
+  toHandFrames,
+} from './replay';
+export type {
+  LabelWindow,
+  RecordedFrame,
+  RecordedHand,
+  Recording,
+  ReplayScore,
+  Segment,
+  WindowScore,
+} from './replay';

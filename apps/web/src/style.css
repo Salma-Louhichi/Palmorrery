@@ -1106,3 +1106,57 @@ button {
     transition: none !important;
   }
 }
+
+/* ---- Guided recorder (?record) ---- */
+
+.recorder {
+  position: fixed;
+  top: 50%;
+  left: var(--edge);
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  width: 280px;
+  padding: 16px;
+  transform: translateY(-50%);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+}
+
+.recorder h2 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.recorder-prompt {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.recorder-detail {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.recorder button {
+  justify-self: start;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.recorder button:disabled {
+  opacity: 0.5;
+}

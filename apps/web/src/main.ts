@@ -21,6 +21,7 @@ import { Stage } from './scene/Stage';
 import { coverMap } from './tracking/coverMap';
 import { HandOverlay } from './tracking/HandOverlay';
 import type { HandTracker } from './tracking/HandTracker';
+import type { RecorderPanel } from './tracking/Recorder';
 import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
 import { Tour } from './ui/Tour';
@@ -236,6 +237,12 @@ if (Number.isInteger(modelParam) && modelParam >= 1) stage.setModel(modelParam -
 const explodeParam = params.get('explode');
 if (explodeParam !== null) stage.setExplodeTarget(Number(explodeParam));
 
+// `?record` adds the guided recorder for replay-test sessions (loaded only then).
+let recorder: RecorderPanel | null = null;
+if (params.has('record')) {
+  void import('./tracking/Recorder').then((m) => (recorder = new m.RecorderPanel()));
+}
+
 // ---- Mouse, touch and keyboard (map-style) --------------------------------
 
 hud.explodeInput.addEventListener('input', () => {
@@ -377,6 +384,7 @@ function frame(now: number): void {
       { width: innerWidth, height: innerHeight },
     );
     const hands = tracker.detect(now);
+    recorder?.update(now, true, hands);
     if (hands) {
       gestureState = engine.update(hands, now);
       handOverlay.draw(hands, toScreen);
@@ -387,6 +395,7 @@ function frame(now: number): void {
     hud.setOpenness(gestureState?.primary?.openness ?? 0);
   }
 
+  if (!tracker) recorder?.update(now, false, null);
   tour?.update(dt);
   if (playing) simDays += dt * daysPerSecond();
   stage.update(dt, now / 1000, simDays);
