@@ -61,10 +61,12 @@ describe('gesture demos', () => {
     expect(gestureOf(demoFrame('open', 2.1)[0]!.params)).toBe('open');
   });
 
-  it('tilts the hand both ways', () => {
-    const rolls = [0.75, 2.25].map((t) => demoFrame('tilt', t)[0]!.params.roll);
-    expect(rolls[0]).toBeGreaterThan(0.4);
-    expect(rolls[1]).toBeLessThan(-0.4);
+  it('turns the hand onto its side both ways, as the real tilt gesture does', () => {
+    const rolls = [1.25, 3.75].map((t) => demoFrame('tilt', t)[0]!.params.roll);
+    expect(rolls[0]).toBeGreaterThan(1.3);
+    expect(rolls[1]).toBeLessThan(-1.3);
+    // Still an open hand to the classifier, so it rotates the model rather than doing anything else.
+    expect(gestureOf({ ...OPEN, roll: 1.4 })).toBe('open');
   });
 
   it('draws two hands moving apart for zoom', () => {

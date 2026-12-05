@@ -156,8 +156,12 @@ export function demoFrame(name: DemoName, t: number): DemoHand[] {
       const c = wave(t, 2.6);
       return [hand({ ...OPEN, curl: [c, c, c, c, c], spread: 0.7 * (1 - c) })];
     }
-    case 'tilt':
-      return [hand({ ...OPEN, roll: 0.5 * Math.sin((t / 3) * Math.PI * 2) })];
+    case 'tilt': {
+      // The whole hand turns onto its side, about 80° one way, holds, then the other way.
+      const s = Math.sin((t / 5) * Math.PI * 2);
+      const roll = 1.4 * Math.sign(s) * Math.min(1, Math.abs(s) * 1.4);
+      return [hand({ ...OPEN, roll }, { scale: 0.82, dy: -0.2 })];
+    }
     case 'point': {
       // Index finger up, tapping towards a part.
       const tap = wave(t, 1.6);
@@ -199,7 +203,7 @@ export function demoFrame(name: DemoName, t: number): DemoHand[] {
 export const DEMO_STILL: Record<DemoName, number> = {
   open: 2.1,
   fist: 1.3,
-  tilt: 0.75,
+  tilt: 1.25,
   point: 0,
   pinch: 1.4,
   peace: 0,
