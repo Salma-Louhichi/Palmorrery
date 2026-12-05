@@ -55,6 +55,8 @@ Languages: Arabic, English, French (also used for the Maghreb), German, Spanish,
 
 Verse text, translations and audio come from the free [alquran.cloud](https://alquran.cloud) API. They are fetched only after recitation is turned on, never typed into the code.
 
+Each gesture in the panel is acted out by a small animated gold hand. The hand is built from the same 21 landmarks MediaPipe returns, and a test runs every demo pose through the real classifier. That way the demos can't show a gesture the app wouldn't recognise.
+
 ## How it works
 
 ```
