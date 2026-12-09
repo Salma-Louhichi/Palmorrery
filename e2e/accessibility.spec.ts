@@ -1,0 +1,41 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * WCAG 2.1 A and AA rules, checked by axe-core on each screen, once the page has finished
+ * fading in (mid-fade, every colour is measured against a half-transparent page).
+ */
+async function scan(page: Page) {
+  await page.waitForFunction(
+    () =>
+      document.body.classList.contains('ready') &&
+      document.getAnimations().every((a) => !(a instanceof CSSTransition)),
+  );
+  return new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+}
+
+const summary = (r: Awaited<ReturnType<typeof scan>>) =>
+  r.violations.map(
+    (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+  );
+
+test('the intro screen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start camera' })).toBeVisible();
+  expect(summary(await scan(page))).toEqual([]);
+});
+
+test('the main view, with every panel open', async ({ page }) => {
+  await page.goto('/?mode=mouse');
+  await expect(page.locator('#perf')).toHaveText(/fps/);
+  await page.locator('details.help').nth(1).locator('summary').click();
+  expect(summary(await scan(page))).toEqual([]);
+});
+
+test('the trainer and the classroom panels', async ({ page }) => {
+  await page.goto('/?mode=mouse&train');
+  await expect(page.locator('.trainer')).toBeVisible();
+  await page.getByRole('button', { name: /Classroom/ }).click();
+  await expect(page.locator('.classroom')).toBeVisible();
+  expect(summary(await scan(page))).toEqual([]);
+});
