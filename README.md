@@ -138,12 +138,14 @@ Each gesture in the panel is acted out by a small animated gold hand. The hand i
 
 On an Apple M1 in Chrome (details and method in [benchmarks](docs/benchmarks.md#rendering-and-hand-tracking-speed)):
 
-| Measure                                   |                   Result |
-| ----------------------------------------- | -----------------------: |
-| Frame rate, Milky Way (112,475 particles) |           60 fps (vsync) |
-| Frame time p95, with hand tracking on     |                  16.8 ms |
-| Hand-tracking inference, in a Web Worker  | 12.3 ms (p50) on the GPU |
-| Camera capture → scene, p50 / p95         |            39 ms / 56 ms |
+| Measure                                                     |                   Result |
+| ----------------------------------------------------------- | -----------------------: |
+| Frame rate, Milky Way (112,475 particles)                   |           60 fps (vsync) |
+| Frame time p95, with hand tracking on                       |                  16.8 ms |
+| Hand-tracking inference, in a Web Worker                    | 12.3 ms (p50) on the GPU |
+| Camera capture → scene, p50 / p95                           |            39 ms / 56 ms |
+| Lighthouse (mobile): performance, a11y, best practices, SEO |     95 · 100 · 100 · 100 |
+| JS and CSS to start, gzipped (budget 250 KB)                |                   174 KB |
 
 Hand tracking runs in a **Web Worker**: the page sends each camera frame as an `ImageBitmap` the moment it arrives, the worker runs MediaPipe on its own GPU context, and frames that arrive while it is busy are dropped rather than queued. If the worker can't start, it falls back to the main thread (`?tracking=main` forces that, for comparison). The live readout under the gesture panel shows fps, frame time, inference and camera-to-scene latency; `?bench` measures for 10 s and prints a report.
 

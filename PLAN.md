@@ -203,7 +203,7 @@ palmorrery/
 - [x] GPU particles: move particle motion into custom vertex shaders (`ShaderMaterial`) and update only uniforms per frame
 - [ ] Adaptive quality: lower particle count and DPR when FPS < 50 for 2 s
 - [x] Performance HUD: FPS, frame time p50/p95, inference ms, end-to-end camera→motion latency (`?bench` for a 10 s report)
-- [ ] Budgets enforced in CI: JS bundle (gzip) < 300 KB excluding the model; Lighthouse performance ≥ 90 on the intro page
+- [x] Budgets enforced in CI: start-up JS and CSS (gzip) < 250 KB, lazy chunks < 200 KB; Lighthouse accessibility 100, best practices and SEO ≥ 95, performance ≥ 90 with a GPU (CI has none, so its bar is set for software rendering)
 - [x] Self-host the MediaPipe WASM and model, loaded only when the camera starts
 - [x] `docs/benchmarks.md`: worker vs main thread, 47k and 112k particles, on an M1
 
