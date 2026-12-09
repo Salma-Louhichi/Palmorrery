@@ -19,14 +19,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "typecheck": "tsc -p packages/gesture-engine --noEmit && tsc -p packages/orbital --noEmit && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p packages/gesture-engine --noEmit && tsc -p packages/orbital --noEmit && tsc -p apps/web --noEmit && tsc -p e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
