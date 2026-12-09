@@ -10,7 +10,7 @@ A 3D orrery that you control with hand gestures through your webcam. Everything 
 ![Palmorrery: opening a hand spreads the solar system apart](docs/demo.gif)
 -->
 
-> Status: Phases 1–3 done: gestures, real NASA orbits, the Moon and eclipses, replay testing, and browser tests on every deploy. See [PLAN.md](PLAN.md) for what's next: Web Worker tracking, gestures you train yourself, and multiplayer classroom mode.
+> Status: gestures, real NASA orbits, the Moon and eclipses, replay testing, Web Worker tracking, gestures you teach it yourself, and browser tests on every deploy are done. Next in [PLAN.md](PLAN.md): multiplayer classroom mode.
 
 Your webcam feed sits behind the scene and your hand skeleton is drawn on top of it, so you can see exactly where your fingers are. There are four models to explore, each made of tens of thousands of particles:
 
@@ -39,6 +39,24 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 The date under the Solar System can be changed four ways: the **date picker**, **Now** (or `N`), the **Events** menu, and the fist twist. The Events menu goes to the Apollo 11 landing, Voyager 1's launch, Mars's closest approach in 60,000 years (2003), the 2020 Jupiter–Saturn conjunction, and the **next solar and lunar eclipses**, which are worked out in the browser, not typed in. Going there pauses time and flies the camera over. At an eclipse, the Moon sits exactly between Earth and the Sun (or behind Earth), because every body is placed in its real direction; only distances and sizes are squeezed. Whenever the date is within a day of an eclipse or one of those events, a caption names it, even while scrubbing.
 
 **Twisting your fist.** Make a fist and turn it like a dial: clockwise (as you see it on screen) moves forward in time, anticlockwise goes back, and the further you turn, the faster it goes, from 1 day to 10 years per second. The turn is measured from where your fist closed, so a fist that is already tilted does nothing. It starts at 25°, because a fist held still rolls by up to 6° and a fist moved around by up to 19° in the [recorded sessions](docs/benchmarks.md). Planet positions are most accurate between 1800 and 2050.
+
+### Teach your own gestures
+
+**Teach a gesture…** (under the gesture list, or `?train`) lets anyone add gestures:
+
+1. Name the gesture and choose what it does: next or previous model, play or pause, back to today, labels, tour, reset view, or recitation.
+2. Show it to the camera for 3 seconds (about 90 frames).
+3. Record 3 seconds of your hand doing other things, so the app learns what _isn't_ a gesture.
+4. Press **Train**.
+
+Two models train side by side on 80 % of each gesture's frames. The panel shows their accuracy on the other 20 % and a confusion matrix. The two models are:
+
+- a **k-nearest-neighbours** classifier, which is ready at once;
+- a small **neural network** in TensorFlow.js (78 → 64 → 32 → classes), which trains in a few seconds and is downloaded only when this panel trains it.
+
+Pick one and save. Saved gestures fire their action after being held for 0.4 s, and they are kept in IndexedDB, in this browser only. Export and import them as JSON.
+
+Each hand becomes 78 numbers that ignore position, size and rotation: every landmark in the hand's own frame, finger extension, fingertip spacing, and which way the hand points on screen (so thumbs-up and thumbs-down differ). Tested on the four real sessions (trained on three, tested on the fourth), the learned models match the hand-tuned rules: **k-NN 92.6 %, neural network 92.4 %, rules 92.3 %** ([benchmarks](docs/benchmarks.md#learned-gestures)).
 
 ### Mouse, trackpad and touch (like a map)
 
@@ -135,6 +153,9 @@ That is at worst about 0.17° on the sky, on the same order as the errors JPL pu
 - **Keplerian elements, not a full ephemeris.** JPL's DE440 files are megabytes; the Standish elements are 8 rows of numbers. Their worst error (0.17°) is far below what the scene can show, and committed Horizons fixtures prove it offline in CI.
 - **True directions, squeezed distances.** Real distances would make the inner planets invisible. Compressing each body's distance from its centre, but never its direction, keeps every alignment true: conjunctions and eclipses look right on screen.
 - **Eclipses are computed, not listed.** A table would cover a fixed range and prove nothing. Finding them from the Sun and Moon positions, then checking against NASA's catalogue, tests the whole chain.
+- **k-NN first, a neural network second, measured on the same held-out data.** k-NN needs no training step, so the panel is useful the moment the last sample is recorded; the network is there to compare, and it wins only when there are many gestures or many samples. Neither beats the other by more than a point on real sessions.
+- **The test set is the end of each recording, not random frames.** Neighbouring frames are near-copies, so a random split puts the same pose in both sets and reports a flattering accuracy.
+- **The small network runs on the CPU, not WebGL.** With about 7,500 weights, a WebGL prediction is mostly spent uploading the input and reading the answer back: 8.5 ms a frame, against 0.1 ms in plain JavaScript.
 - **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The one server call, `/api/geo`, returns a country code and nothing else.
 - **Every deploy is tested where it runs.** The build stamps its commit into `/version.json`. After CI passes, a workflow waits until the live site serves that commit and runs the browser tests against it.
 
@@ -159,7 +180,7 @@ The camera only works on `localhost` or over HTTPS.
 
 ## Tech
 
-TypeScript · Three.js · MediaPipe Tasks Vision · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
+TypeScript · Three.js · MediaPipe Tasks Vision · TensorFlow.js · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
 
 ## License
 

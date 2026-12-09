@@ -215,14 +215,14 @@ palmorrery/
 
 **Goal:** users teach the app new gestures in seconds, without a server.
 
-- [ ] Feature vector: normalized 21×3 landmarks (63 values) plus finger-extension features
-- [ ] Recorder UI: "Hold your gesture for 3 seconds" → ~90 samples, plus a "none" class collected automatically
-- [ ] Model: start with **k-NN** (instant, no training step), then add a small **TensorFlow.js MLP** and compare the two
-- [ ] Data augmentation: small rotations, scale and jitter
-- [ ] Hold out 20% of samples to show accuracy and a confusion matrix in the UI
-- [ ] Persist models and datasets in **IndexedDB**; export and import as JSON
-- [ ] Map a custom gesture to any action (next scene, toggle labels, play/pause time)
-- [ ] Load TF.js only when this feature is opened, to keep the main bundle small
+- [x] Feature vector: normalized 21×3 landmarks (63 values) plus finger-extension features
+- [x] Recorder UI: "Hold your gesture for 3 seconds" → ~90 samples, plus a "none" class collected automatically
+- [x] Model: start with **k-NN** (instant, no training step), then add a small **TensorFlow.js MLP** and compare the two
+- [x] Data augmentation: small rotations, scale and jitter
+- [x] Hold out 20% of samples to show accuracy and a confusion matrix in the UI
+- [x] Persist models and datasets in **IndexedDB**; export and import as JSON
+- [x] Map a custom gesture to any action (next scene, toggle labels, play/pause time)
+- [x] Load TF.js only when this feature is opened, to keep the main bundle small
 
 **DoD:** a new gesture trains in under 10 s; held-out accuracy is reported; k-NN vs MLP trade-offs are written up in an ADR (`docs/adr/`).
 

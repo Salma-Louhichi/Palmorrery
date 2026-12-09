@@ -74,3 +74,24 @@ What this shows:
 - **The worker is no slower end to end.** Each frame is sent the moment the camera delivers it. Frames that arrive while the model is busy are dropped, never queued, so there is never a backlog. Inference itself is a few milliseconds slower in the worker, because it runs on its own GPU context.
 
 Run it yourself: open the app with `?bench` (add `&tracking=main` to compare). The report shows on screen and in the console, as a row for this table. These numbers came from a fake camera in a headless browser. Results with a real webcam, on battery, or on other machines will differ.
+
+## Learned gestures
+
+The same four sessions, used to test the gestures people teach the app. Each model is trained on the labelled frames of three sessions and tested on the fourth, so it never sees the person's hand in that session. Frames are those with a hand inside each prompt, after the session's reaction delay and the 0.7 s grace period. The rules row is the built-in classifier on the same single frames, without smoothing or hold time.
+
+| Held-out session | Frames |       k-NN | Neural network |      Rules |
+| ---------------- | -----: | ---------: | -------------: | ---------: |
+| 1                |    763 |     80.9 % |         83.1 % |     81.1 % |
+| 2                |    776 |     94.3 % |         92.9 % |     92.5 % |
+| 3                |    803 |     96.8 % |         94.5 % |     96.8 % |
+| 4                |    778 |     98.1 % |         98.7 % |     98.3 % |
+| **All**          |  3,120 | **92.6 %** |     **92.4 %** | **92.3 %** |
+
+| Model                                         | Training (about 2,350 frames) | Per prediction |
+| --------------------------------------------- | ----------------------------- | -------------: |
+| k-NN, k = 5                                   | 20–25 ms                      |   0.23–0.43 ms |
+| Neural network, 40 epochs, 2 augmented copies | 34–37 s (Node, CPU)           |   0.07–0.11 ms |
+
+- **Learned models reach the hand-tuned rules with no tuning.** All three are within half a point overall. Session 1 is the lowest for all three, which agrees with the finding above: its prompts and poses drift apart, so the labels are wrong more often there, not the models.
+- **The neural network's mistakes** (all folds; rows asked, columns predicted, in the order open, fist, point, pinch, peace): mostly fist read as open (59 frames) and pinch read as point (41). Those are the in-between moments: a fist opening, or a pinch letting go.
+- **In the browser**, with a typical trainer dataset (300 frames, 3 classes), the k-NN trained in 4 ms and the network in 3.4 s, both at about 0.1 ms per prediction. On WebGL the same network took 8.5 ms per prediction, so it runs on the CPU.

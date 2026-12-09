@@ -26,6 +26,10 @@ import type { RecorderPanel } from './tracking/Recorder';
 import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
 import { Tour } from './ui/Tour';
+import { CustomGestures } from './training/CustomGestures';
+import { loadTraining } from './training/store';
+import type { ActionId } from './training/Trainer';
+import type { TrainerPanel } from './training/TrainerPanel';
 import { RollingStats } from './perf/Stats';
 import { benchRow, perfLine, type BenchReport, type TrackingPerf } from './perf/report';
 
@@ -299,6 +303,50 @@ if (params.has('record')) {
   void import('./tracking/Recorder').then((m) => (recorder = new m.RecorderPanel()));
 }
 
+// ---- Gestures the visitor teaches the app ----------------------------------
+
+const custom = new CustomGestures();
+const savedTraining = loadTraining();
+void savedTraining.then((t) => custom.use(t));
+let trainer: TrainerPanel | null = null;
+
+const runAction = (action: ActionId) => {
+  switch (action) {
+    case 'next-model':
+      return stage.nextModel(1);
+    case 'previous-model':
+      return stage.nextModel(-1);
+    case 'play-pause':
+      return togglePlay();
+    case 'now':
+      return goToNow();
+    case 'labels':
+      return void stage.toggleLabels();
+    case 'tour':
+      return tour?.toggle();
+    case 'reset-view':
+      return stage.resetView();
+    case 'recitation':
+      return void toggleRecitation();
+  }
+};
+
+const openTrainer = async () => {
+  if (trainer) return;
+  const [{ TrainerPanel }, saved] = await Promise.all([
+    import('./training/TrainerPanel'),
+    savedTraining,
+  ]);
+  trainer = new TrainerPanel(
+    custom,
+    saved,
+    () => tracker !== null,
+    () => (trainer = null),
+  );
+};
+$('teach').addEventListener('click', () => void openTrainer());
+if (params.has('train')) void openTrainer();
+
 // ---- Mouse, touch and keyboard (map-style) --------------------------------
 
 hud.explodeInput.addEventListener('input', () => {
@@ -499,17 +547,24 @@ function frame(now: number): void {
     );
     const hands = tracker.detect(now);
     recorder?.update(now, true, hands);
+    trainer?.update(hands, now);
+    // While examples are being recorded, the hand teaches instead of steering.
+    const learned = trainer?.capturing ? null : custom.update(hands, now);
+    if (learned) runAction(learned);
     if (hands) {
       gestureState = engine.update(hands, now);
       handOverlay.draw(hands, toScreen);
     }
-    const cursor = controller.update(gestureState, dt, toScreen);
+    const cursor = controller.update(trainer?.capturing ? null : gestureState, dt, toScreen);
     hud.setCursor(cursor.mode, cursor.x, cursor.y);
     hud.setGesture(gestureState?.primary?.gesture ?? 'none');
     hud.setOpenness(gestureState?.primary?.openness ?? 0);
   }
 
-  if (!tracker) recorder?.update(now, false, null);
+  if (!tracker) {
+    recorder?.update(now, false, null);
+    trainer?.update(null, now);
+  }
   tour?.update(dt);
   if (scrubRate !== null) simDays += dt * scrubRate;
   else if (playing) simDays += dt * daysPerSecond();
