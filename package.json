@@ -25,7 +25,8 @@
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "e2e": "playwright test",
-    "release:engine": "npm run build -w @palmorrery/gesture-engine && npm publish packages/gesture-engine/dist/package"
+    "release:engine": "npm run build -w @palmorrery/gesture-engine && npm publish packages/gesture-engine/dist/package",
+    "budget": "node scripts/check-bundle.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

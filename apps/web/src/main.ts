@@ -17,6 +17,7 @@ import { daysSinceJ2000 } from './scene/bodies';
 import { createGalaxy } from './scene/models/galaxy';
 import { createEarthInterior, createSunInterior } from './scene/models/layered';
 import { createSolarSystem } from './scene/models/solarSystem';
+import type { ModelEntry } from './scene/models/types';
 import { Stage } from './scene/Stage';
 import { clampDate, EventWatcher, FIRST_DATE, LAST_DATE, presetEvents } from './scene/timeline';
 import { coverMap } from './tracking/coverMap';
@@ -113,7 +114,12 @@ const recitation = new Recitation(
   captionLang,
 );
 
-const models = [createSolarSystem(), createGalaxy(), createEarthInterior(), createSunInterior()];
+const models: ModelEntry[] = [
+  { id: 'solar-system', title: 'Solar System', build: createSolarSystem },
+  { id: 'milky-way', title: 'Milky Way', build: createGalaxy },
+  { id: 'earth', title: 'Earth Interior', build: createEarthInterior },
+  { id: 'sun', title: 'The Sun', build: createSunInterior },
+];
 hud.setModels(models, (i) => stage.setModel(i));
 
 const stage: Stage = new Stage($('scene'), $('labels'), models, {
@@ -447,7 +453,7 @@ addEventListener('keydown', (e) => {
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const n = Number(e.key);
-  if (Number.isInteger(n) && n >= 1 && n <= stage.models.length) {
+  if (Number.isInteger(n) && n >= 1 && n <= stage.modelCount) {
     stage.setModel(n - 1);
     return;
   }
@@ -645,6 +651,8 @@ function frame(now: number): void {
 hud.setPlaying(playing);
 hud.showPart(null, false);
 requestAnimationFrame(frame);
+// Build the other models once the page has settled, so switching to them is instant.
+setTimeout(() => stage.prebuild(), 6000);
 
 // Installable, and works offline after the first visit (the service worker is built by pwa.ts).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

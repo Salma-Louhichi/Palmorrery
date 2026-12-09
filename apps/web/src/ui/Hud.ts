@@ -2,7 +2,7 @@ import type { Gesture } from '@palmorrery/gesture-engine';
 import type { Verse } from '../audio/Recitation';
 import type { CursorMode } from '../controller/GestureController';
 import { CAPTION_LANGUAGES, type CaptionLang } from '../i18n/locale';
-import type { Model, Part } from '../scene/models/types';
+import type { Model, ModelEntry, Part } from '../scene/models/types';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -99,7 +99,10 @@ export class Hud {
   }
 
   /** Builds the model tabs; `onPick` gets the model index. */
-  setModels(models: readonly Model[], onPick: (index: number) => void): void {
+  setModels(
+    models: readonly Pick<ModelEntry, 'id' | 'title'>[],
+    onPick: (index: number) => void,
+  ): void {
     this.modelTotal.textContent = String(models.length).padStart(2, '0');
     this.tabs.replaceChildren(
       ...models.map((model, i) => {

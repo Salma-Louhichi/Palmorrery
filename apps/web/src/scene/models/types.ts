@@ -39,6 +39,13 @@ export interface UpdateContext {
   simDays: number;
 }
 
+/** A model's name, and how to build it: models are built when first shown. */
+export interface ModelEntry {
+  id: string;
+  title: string;
+  build(): Model;
+}
+
 export interface Model {
   id: string;
   title: string;

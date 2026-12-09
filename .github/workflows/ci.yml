@@ -39,3 +39,25 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report
+
+  # Budgets: what a visitor downloads first, and Lighthouse scores. CI machines have no GPU,
+  # so the 3D scene renders in software here and the performance bar is set for that
+  # (an M1 with a GPU scores 94-95; see docs/benchmarks.md). Accessibility, best practices,
+  # SEO and layout shift are held to the same bar everywhere.
+  budgets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run budget
+      - run: npx --yes @lhci/cli@0.16.x autorun
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lighthouse
+          path: .lighthouseci

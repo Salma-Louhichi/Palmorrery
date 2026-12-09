@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createStarfield } from './particles';
-import { damp, type Model, type Part } from './models/types';
+import { damp, type Model, type ModelEntry, type Part } from './models/types';
 import { ViewMemory } from './ViewMemory';
 
 const MAX_TILT = 0.9;
@@ -95,7 +95,7 @@ export class Stage {
   constructor(
     canvas: HTMLCanvasElement,
     private readonly labelLayer: HTMLElement,
-    readonly models: readonly Model[],
+    readonly entries: readonly ModelEntry[],
     private readonly events: StageEvents,
   ) {
     this.renderer = new THREE.WebGLRenderer({
@@ -134,10 +134,46 @@ export class Stage {
 
   // ---- Models -------------------------------------------------------------
 
-  get model(): Model {
-    const m = this.models[this.index];
-    if (!m) throw new Error('No model');
+  /**
+   * Models are built the first time they are shown (or during idle time, see prebuild): the
+   * Milky Way alone is 112,000 particles, and nobody sees it in the first second.
+   */
+  private readonly built: Array<Model | undefined> = [];
+
+  private modelAt(index: number): Model {
+    let m = this.built[index];
+    if (!m) {
+      const entry = this.entries[index];
+      if (!entry) throw new Error('No model');
+      m = entry.build();
+      const pr = Math.min(window.devicePixelRatio, 2);
+      for (const mat of m.materials)
+        if (mat.uniforms.uPixelRatio) mat.uniforms.uPixelRatio.value = pr;
+      this.built[index] = m;
+    }
     return m;
+  }
+
+  get model(): Model {
+    return this.modelAt(this.index);
+  }
+
+  get modelCount(): number {
+    return this.entries.length;
+  }
+
+  /** Builds the models not shown yet, one per idle moment, so switching later is instant. */
+  prebuild(): void {
+    const next = this.entries.findIndex((_, i) => !this.built[i]);
+    if (next < 0) return;
+    const later = (cb: () => void) =>
+      'requestIdleCallback' in window
+        ? requestIdleCallback(cb, { timeout: 2000 })
+        : setTimeout(cb, 200);
+    later(() => {
+      this.modelAt(next);
+      this.prebuild();
+    });
   }
 
   get modelIndex(): number {
@@ -145,7 +181,8 @@ export class Stage {
   }
 
   setModel(index: number): void {
-    const next = ((index % this.models.length) + this.models.length) % this.models.length;
+    const n = this.entries.length;
+    const next = ((index % n) + n) % n;
     if (next === this.index) return;
     this.leaving.push({ model: this.model, fade: this.fade });
     this.enterModel(next, false);
@@ -470,7 +507,7 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     const pr = Math.min(window.devicePixelRatio, 2);
     const all = [
-      ...this.models.flatMap((m) => m.materials),
+      ...this.built.flatMap((m) => m?.materials ?? []),
       this.starfield.material as THREE.ShaderMaterial,
     ];
     for (const m of all) {

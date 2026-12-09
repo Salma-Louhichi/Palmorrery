@@ -95,3 +95,16 @@ The same four sessions, used to test the gestures people teach the app. Each mod
 - **Learned models reach the hand-tuned rules with no tuning.** All three are within half a point overall. Session 1 is the lowest for all three, which agrees with the finding above: its prompts and poses drift apart, so the labels are wrong more often there, not the models.
 - **The neural network's mistakes** (all folds; rows asked, columns predicted, in the order open, fist, point, pinch, peace): mostly fist read as open (59 frames) and pinch read as point (41). Those are the in-between moments: a fist opening, or a pinch letting go.
 - **In the browser**, with a typical trainer dataset (300 frames, 3 classes), the k-NN trained in 4 ms and the network in 3.4 s, both at about 0.1 ms per prediction. On WebGL the same network took 8.5 ms per prediction, so it runs on the CPU.
+
+## Page load (Lighthouse)
+
+Lighthouse 13, mobile settings (4× slower CPU, slow 4G), on the production build served with the live site's headers. Measured on 9 December 2026 on the M1, with the GPU.
+
+| Change                                       | Performance | Blocking time | First paint | SEO |
+| -------------------------------------------- | ----------: | ------------: | ----------: | --: |
+| All four models built before the first frame |          75 |      1,050 ms |       1.9 s |  91 |
+| Only the model on screen, the rest when idle |       94–95 |    260–300 ms |       0.8 s | 100 |
+
+Accessibility and best practices are 100 in both. Building every model up front (over 200,000 particles) was one long task before anything could appear. Now the others are built one per idle moment, 6 s after load, so switching models is still instant. The SEO point was a missing `robots.txt`.
+
+**In CI**, Lighthouse runs on every push with three runs per check. GitHub's machines have no GPU, so the scene renders in software and performance scores about 63 there (blocking time about 1.6 s), for the same code. The CI bar for performance is set for that, to catch real regressions. Accessibility (100), best practices and SEO (95+) and layout shift are held to the same bar everywhere. A separate check keeps the JavaScript and CSS needed to start under 250 KB gzipped (now 174 KB), and every lazy chunk under 200 KB.
