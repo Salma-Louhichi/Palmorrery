@@ -24,5 +24,14 @@ export {
   centuriesSinceJ2000,
   dateFromJulian,
   daysSinceJ2000,
+  deltaT,
   julianDate,
 } from './time';
+export { moon, moonAt, moonDirection, type MoonPosition } from './moon';
+export {
+  eclipsesBetween,
+  nextEclipse,
+  type Eclipse,
+  type EclipseKind,
+  type EclipseType,
+} from './eclipses';

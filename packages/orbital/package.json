@@ -11,7 +11,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "fixtures": "node scripts/fetch-horizons.mjs"
+    "fixtures": "node scripts/fetch-horizons.mjs && node scripts/fetch-horizons-moon.mjs"
   },
   "keywords": [
     "ephemeris",
