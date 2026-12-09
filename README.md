@@ -6,9 +6,7 @@ A 3D orrery that you control with hand gestures through your webcam. Everything 
 
 **Live: [palmorrery.netlify.app](https://palmorrery.netlify.app)**
 
-<!-- 30-second demo: record it, save it as docs/demo.gif (under 10 MB), then uncomment:
-![Palmorrery: opening a hand spreads the solar system apart](docs/demo.gif)
--->
+![Palmorrery: a hand spreads the solar system apart, rotates it, then moves through the Milky Way, the Earth and the Sun](docs/demo.gif)
 
 > Status: gestures, real NASA orbits, the Moon and eclipses, replay testing, Web Worker tracking, gestures you teach it yourself, and browser tests on every deploy are done. Classroom mode is live too. What's left is in [PLAN.md](PLAN.md).
 
