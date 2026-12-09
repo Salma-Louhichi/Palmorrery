@@ -4,11 +4,17 @@
 
 A 3D orrery that you control with hand gestures through your webcam. Everything runs in the browser: hand tracking, gesture recognition and rendering. Your video never leaves your device.
 
-> Status: **Phase 1 (MVP) done.** See [PLAN.md](PLAN.md) for the full roadmap: real orbital mechanics, Web Worker tracking, gestures you train yourself, and multiplayer classroom mode.
+**Live: [palmorrery.netlify.app](https://palmorrery.netlify.app)**
+
+<!-- 30-second demo: record it, save it as docs/demo.gif (under 10 MB), then uncomment:
+![Palmorrery: opening a hand spreads the solar system apart](docs/demo.gif)
+-->
+
+> Status: Phases 1–3 done: gestures, real NASA orbits, the Moon and eclipses, replay testing, and browser tests on every deploy. See [PLAN.md](PLAN.md) for what's next: Web Worker tracking, gestures you train yourself, and multiplayer classroom mode.
 
 Your webcam feed sits behind the scene and your hand skeleton is drawn on top of it, so you can see exactly where your fingers are. There are four models to explore, each made of tens of thousands of particles:
 
-1. **Solar System.** The Sun and eight planets, placed where they are on today's date.
+1. **Solar System.** The Sun, eight planets and the Moon, placed where they really are on any date from 1800 to 2050.
 2. **Milky Way.** The bulge and bar, Sagittarius A\*, four spiral arms, the Orion Spur with our Sun, and globular clusters.
 3. **Earth Interior.** Inner core, outer core, mantle and crust.
 4. **The Sun.** Core, radiative zone, convection zone, photosphere and corona.
@@ -28,7 +34,11 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 | Peace sign          | Next model                                  |
 | Two hands           | Zoom                                        |
 
-**Travelling in time.** Make a fist and turn it like a dial: clockwise (as you see it on screen) moves forward in time, anticlockwise goes back, and the further you turn, the faster it goes, from 1 day to 10 years per second. The turn is measured from where your fist closed, so a fist that is already tilted does nothing. It starts at 25°, because a fist held still rolls by up to 6° and a fist moved around by up to 19° in the [recorded sessions](docs/benchmarks.md). Planet positions are most accurate between 1800 and 2050.
+### Time travel and eclipses
+
+The date under the Solar System can be changed four ways: the **date picker**, **Now** (or `N`), the **Events** menu, and the fist twist. The Events menu goes to the Apollo 11 landing, Voyager 1's launch, Mars's closest approach in 60,000 years (2003), the 2020 Jupiter–Saturn conjunction, and the **next solar and lunar eclipses**, which are worked out in the browser, not typed in. Going there pauses time and flies the camera over. At an eclipse, the Moon sits exactly between Earth and the Sun (or behind Earth), because every body is placed in its real direction; only distances and sizes are squeezed. Whenever the date is within a day of an eclipse or one of those events, a caption names it, even while scrubbing.
+
+**Twisting your fist.** Make a fist and turn it like a dial: clockwise (as you see it on screen) moves forward in time, anticlockwise goes back, and the further you turn, the faster it goes, from 1 day to 10 years per second. The turn is measured from where your fist closed, so a fist that is already tilted does nothing. It starts at 25°, because a fist held still rolls by up to 6° and a fist moved around by up to 19° in the [recorded sessions](docs/benchmarks.md). Planet positions are most accurate between 1800 and 2050.
 
 ### Mouse, trackpad and touch (like a map)
 
@@ -42,7 +52,7 @@ Open your hand and the model comes apart in an exploded view, with each part mov
 | Click a part                             | Pull it out (click again to put it back) |
 | `+` `−` and the compass button           | Zoom and reset the view                  |
 
-Keys: `1`–`4` jump to a model, arrows pan (`Shift` + arrows rotate), `+` `−` zoom, `T` guided tour, `M` recitation, `C` captions, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back. Deep links: `?mode=mouse&model=4&explode=1`.
+Keys: `1`–`4` jump to a model, `N` back to today, arrows pan (`Shift` + arrows rotate), `+` `−` zoom, `T` guided tour, `M` recitation, `C` captions, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back. Deep links: `?mode=mouse&model=4&explode=1`.
 
 Each model remembers where you left the camera (zoom, pan and angle), even after a reload. The compass button or `R` puts it back to the default view.
 
@@ -77,6 +87,7 @@ Webcam ─► MediaPipe HandLandmarker ─► @palmorrery/gesture-engine ─► 
   - **One Euro filter** (Casiez et al., CHI 2012). It removes jitter when your hand is still and adds very little lag when it moves.
   - **Replay testing.** Sessions recorded from a real webcam (only the 21 landmarks per hand, no video) are replayed through the engine in CI and scored frame by frame against what the person was asked to do. On four real sessions, the engine reports the asked gesture in **93.6 %** of frames and always shows the gestures in the asked order; see [benchmarks](docs/benchmarks.md). Open the app with `?record` to record one with guided prompts; see [`test/recordings`](packages/gesture-engine/test/recordings/README.md).
 - **`packages/orbital`**: planet positions for any date, from JPL's Keplerian elements (Standish, valid 1800–2050). It turns the date into Julian centuries, works out each element from its value at J2000 plus its rate of change, solves Kepler's equation with Newton–Raphson (to 1e-8, tested up to e = 0.999), and rotates the orbit into the J2000 ecliptic frame. The scene draws each planet's real ellipse and inclination, with distances compressed so everything fits on screen. See [accuracy](#orbit-accuracy).
+  The **Moon** uses the main 52 terms of Meeus's lunar theory (ELP-2000/82) with ΔT, rotated to the same J2000 frame. **Eclipses** are found from those positions alone: at every new and full moon, the finder looks at how close the Sun and Moon (or the Moon and Earth's shadow) pass, compared with their apparent sizes and the Moon's parallax. See [Moon and eclipse accuracy](#moon-and-eclipse-accuracy).
 - **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests unless you turn on the recitation.
 
 ### Orbit accuracy
@@ -96,12 +107,31 @@ The tests compare 80 positions (8 planets × 10 dates between 1810 and 2049) wit
 
 That is at worst about 0.17° on the sky, on the same order as the errors JPL publishes for these elements. Jupiter and Saturn are the furthest off because the simple elements leave out how the two pull on each other.
 
+### Moon and eclipse accuracy
+
+- **Moon:** at 24 dates from 1900 to 2049, within **25″** in longitude, **36″** in latitude and **18 km** in distance of JPL Horizons. The Moon is 1,870″ wide.
+- **Eclipses:** from 2017 to 2028, the finder returns exactly the **54 eclipses** in NASA's Five Millennium Canon (Espenak and Meeus), none missing and none extra. Each has the right type (total, annular, partial or penumbral), and each is within **5 minutes** of NASA's time of greatest eclipse. The 2023 hybrid eclipse comes out total, as it was at greatest eclipse.
+
+## Design decisions
+
+- **Rules, not a neural network, for the built-in gestures.** Six gestures are separable by finger angles that don't depend on hand size, position or rotation. Rules need no training data, can be explained one line at a time and are unit-tested pose by pose. Machine learning is kept for gestures people train themselves.
+- **A One Euro filter for smoothing.** A moving average lags when the hand moves; a Kalman filter needs a motion model and tuning. The One Euro filter adapts its cutoff to speed, so it is steady when still and quick when moving, with two parameters.
+- **The gesture engine knows nothing about the browser.** It takes landmark arrays and returns states. That makes every part of it testable in Node, lets recorded sessions replay through it in CI, and makes it publishable on its own.
+- **Recordings store landmarks, never video.** 63 numbers per hand per frame: private, small enough to commit, and replayed exactly the same way every run.
+- **Data sets the thresholds.** The 25° start of the fist twist comes from how much a still and a moving fist roll in real sessions. When a pinch seemed to flicker, the recording showed the thumb really let go, so the thresholds stayed as they were ([benchmarks](docs/benchmarks.md)).
+- **Keplerian elements, not a full ephemeris.** JPL's DE440 files are megabytes; the Standish elements are 8 rows of numbers. Their worst error (0.17°) is far below what the scene can show, and committed Horizons fixtures prove it offline in CI.
+- **True directions, squeezed distances.** Real distances would make the inner planets invisible. Compressing each body's distance from its centre, but never its direction, keeps every alignment true: conjunctions and eclipses look right on screen.
+- **Eclipses are computed, not listed.** A table would cover a fixed range and prove nothing. Finding them from the Sun and Moon positions, then checking against NASA's catalogue, tests the whole chain.
+- **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The one server call, `/api/geo`, returns a country code and nothing else.
+- **Every deploy is tested where it runs.** The build stamps its commit into `/version.json`. After CI passes, a workflow waits until the live site serves that commit and runs the browser tests against it.
+
 ## Run it locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm run check      # lint + typecheck + tests + build
+npm run e2e        # browser tests (Playwright) against a preview of the build
 ```
 
 The camera only works on `localhost` or over HTTPS.
@@ -110,11 +140,13 @@ The camera only works on `localhost` or over HTTPS.
 
 - TypeScript in strict mode (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)
 - Vitest unit tests with **≥ 90% coverage enforced** on the packages
-- GitHub Actions runs lint, format check, typecheck, coverage and build on every push and PR
+- GitHub Actions runs lint, format check, typecheck, coverage, build and Playwright browser tests on every push and PR
+- After each deploy, a smoke test waits for the live site to serve the new commit and runs the browser tests against it, including the edge function
+- Accessibility: everything works with mouse and keyboard; with `prefers-reduced-motion`, time starts paused, nothing spins or twinkles, and the camera jumps instead of gliding
 
 ## Tech
 
-TypeScript · Three.js · MediaPipe Tasks Vision · Vite · Vitest · ESLint · Prettier · GitHub Actions · Netlify
+TypeScript · Three.js · MediaPipe Tasks Vision · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
 
 ## License
 

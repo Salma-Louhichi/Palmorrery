@@ -184,10 +184,11 @@ palmorrery/
 - [x] Kepler's equation solved with Newton–Raphson (tolerance 1e-8, with tests for high eccentricity)
 - [x] Orbital plane → heliocentric ecliptic coordinates → scene coordinates (with a visual distance compression such as `log` or `pow(r, 0.5)`, labelled "distances not to scale")
 - [x] Draw true elliptical, inclined orbit paths from the elements
-- [ ] Time controller: play, pause, speed (1 day/s … 10 years/s), "now", date picker; **wrist rotation scrubs time** (done: play, pause, speed and the fist twist; not yet "now" and a date picker)
+- [x] Time controller: play, pause, speed (1 day/s … 10 years/s), "now", date picker; **wrist rotation scrubs time** (a fist turned like a dial)
 - [x] Validation: fetch ~50 reference positions from JPL Horizons once with a script, commit them as fixtures, and assert the error is below the documented Standish tolerance
-- [ ] Earth's Moon (simplified) and Galilean moons (optional)
-- [ ] Event presets: "Next opposition of Mars", "Great Conjunction 2020", "Today"
+- [x] Earth's Moon from Meeus's lunar theory, within 36″ of Horizons (Galilean moons: optional, not done)
+- [x] Eclipse finder, matching all 54 eclipses of 2017–2028 in NASA's catalogue
+- [x] Event presets: Apollo 11, Voyager 1, Mars 2003, Great Conjunction 2020, next solar and lunar eclipse, "Now"
 
 **DoD:** positions match Horizons within tolerance in CI; the README shows a screenshot labelled with a real date.
 
@@ -203,7 +204,7 @@ palmorrery/
 - [ ] Adaptive quality: lower particle count and DPR when FPS < 50 for 2 s
 - [ ] Performance HUD: FPS, frame time p50/p95, inference ms, end-to-end camera→motion latency
 - [ ] Budgets enforced in CI: JS bundle (gzip) < 300 KB excluding the model; Lighthouse performance ≥ 90 on the intro page
-- [ ] Self-host the MediaPipe WASM and model, with long-cache headers; preload them after the intro screen
+- [x] Self-host the MediaPipe WASM and model, loaded only when the camera starts
 - [ ] `docs/benchmarks.md`: before/after tables on your machine
 
 **DoD:** 60 fps with ≥ 150k particles on your laptop; measured latency documented; budgets fail CI when exceeded.
