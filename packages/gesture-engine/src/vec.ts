@@ -24,3 +24,9 @@ export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Linearly maps v from [lo, hi] to [0, 1], clamped. */
 export const remap01 = (v: number, lo: number, hi: number): number => clamp01((v - lo) / (hi - lo));
+
+export const cross = (a: Vec3, b: Vec3): Vec3 => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
