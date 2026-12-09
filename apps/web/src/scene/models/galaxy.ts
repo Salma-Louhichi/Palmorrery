@@ -90,8 +90,8 @@ const ARMS: readonly ArmSpec[] = [
 
 export function createGalaxy(): Model {
   const root = new THREE.Group();
-  const spin = new THREE.Group();
-  root.add(spin);
+  const spinner = new THREE.Group();
+  root.add(spinner);
   const parts: Part[] = [];
   const explodeDirs: Array<readonly [number, number, number]> = [];
 
@@ -100,7 +100,7 @@ export function createGalaxy(): Model {
     object: THREE.Object3D,
     explode: readonly [number, number, number],
   ) => {
-    spin.add(object);
+    spinner.add(object);
     parts.push({ ...part, object });
     explodeDirs.push(explode);
   };
@@ -343,8 +343,8 @@ export function createGalaxy(): Model {
     tourExplode: 0.6,
     view: { distance: 120, elevation: 0.8 },
     usesTime: false,
-    update({ dt, explode }) {
-      spin.rotation.y -= dt * 0.03;
+    update({ spin, explode }) {
+      spinner.rotation.y -= spin * 0.03;
       parts.forEach((part, i) => {
         const [x, y, z] = explodeDirs[i] ?? [0, 0, 0];
         part.object.position.set(x * explode, y * explode, z * explode);

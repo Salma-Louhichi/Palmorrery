@@ -53,7 +53,9 @@ const store = {
 
 // ---- State ----------------------------------------------------------------
 
-let playing = true;
+const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+/** Time runs on its own only if the visitor hasn't asked for reduced motion. */
+let playing = !reducedMotionQuery.matches;
 /** Days per second while a fist twist moves through time, else null. */
 let scrubRate: number | null = null;
 let simDays = daysSinceJ2000(new Date());
@@ -118,6 +120,11 @@ const stage: Stage = new Stage($('scene'), $('labels'), models, {
   },
 });
 tour = new Tour(stage, (active, step, total) => hud.setTour(active, step, total));
+stage.reducedMotion = reducedMotionQuery.matches;
+reducedMotionQuery.addEventListener('change', (e) => {
+  stage.reducedMotion = e.matches;
+  if (e.matches && playing) togglePlay();
+});
 
 const togglePlay = () => {
   playing = !playing;

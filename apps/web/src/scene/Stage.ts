@@ -80,6 +80,11 @@ export class Stage {
   private labelsVisible = true;
 
   private camTween: CameraTween | null = null;
+  /**
+   * prefers-reduced-motion: no slow spins or twinkling, and camera moves and model changes
+   * happen at once instead of gliding. Hand and mouse control still move things directly.
+   */
+  reducedMotion = false;
   /** A part to fly the camera to once this frame's positions are known. */
   private pendingFocus: { id: string; distance: number } | null = null;
   private readonly views = new ViewMemory(safeStorage());
@@ -418,11 +423,12 @@ export class Stage {
     this.tilt = damp(this.tilt, this.tiltTarget, 8, dt);
     this.pivot.rotation.set(this.tilt, this.yaw, 0);
 
-    model.update({ dt, time, explode: this.explode, simDays });
+    const spin = this.reducedMotion ? 0 : dt;
+    model.update({ dt, spin, time, explode: this.explode, simDays });
 
     if (this.camTween) {
       const tw = this.camTween;
-      tw.t = Math.min(1, tw.t + dt / tw.duration);
+      tw.t = this.reducedMotion ? 1 : Math.min(1, tw.t + dt / tw.duration);
       const k = tw.t < 0.5 ? 2 * tw.t * tw.t : 1 - (-2 * tw.t + 2) ** 2 / 2;
       this.camera.position.lerpVectors(tw.from, tw.to, k);
       this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
@@ -446,22 +452,25 @@ export class Stage {
     this.applyPulls(model, dt);
 
     // Fades between models.
-    this.fade = Math.min(1, this.fade + dt * FADE_SPEED);
+    const fadeStep = this.reducedMotion ? 1 : dt * FADE_SPEED;
+    this.fade = Math.min(1, this.fade + fadeStep);
     this.applyFade(model, this.fade);
     this.leaving = this.leaving.filter((l) => {
-      l.fade -= dt * FADE_SPEED;
+      l.fade -= fadeStep;
       this.applyFade(l.model, Math.max(0, l.fade));
       if (l.fade > 0) return true;
       this.pivot.remove(l.model.root);
       return false;
     });
 
+    // Twinkling stars hold still for reduced motion.
+    const shaderTime = this.reducedMotion ? 0 : time;
     const starTime = (this.starfield.material as THREE.ShaderMaterial).uniforms.uTime;
-    if (starTime) starTime.value = time;
+    if (starTime) starTime.value = shaderTime;
     for (const m of [model, ...this.leaving.map((l) => l.model)]) {
       for (const mat of m.materials) {
         const u = mat.uniforms.uTime;
-        if (u) u.value = time;
+        if (u) u.value = shaderTime;
       }
     }
 

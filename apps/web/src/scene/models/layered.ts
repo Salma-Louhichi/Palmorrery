@@ -77,14 +77,14 @@ export function createLayeredModel(spec: LayeredSpec): Model {
     tourExplode: 0.75,
     view: spec.view,
     usesTime: false,
-    update({ dt, explode }) {
+    update({ spin, explode }) {
       spec.layers.forEach((layer, i) => {
         const part = parts[i];
         if (!part) return;
         const [x, y, z] = layer.explode;
         part.object.position.set(x * explode, y * explode, z * explode);
         const shell = shells[i];
-        if (shell) shell.rotation.y += dt * (0.06 + i * 0.015);
+        if (shell) shell.rotation.y += spin * (0.06 + i * 0.015);
       });
     },
   };

@@ -26,6 +26,11 @@ export interface Part {
 
 export interface UpdateContext {
   dt: number;
+  /**
+   * Seconds of ambient motion (slow spins) this frame: dt, or 0 when the visitor asks for
+   * reduced motion. Anything the visitor drives uses dt.
+   */
+  spin: number;
   /** Wall-clock seconds. */
   time: number;
   /** Exploded view amount, 0–1. */

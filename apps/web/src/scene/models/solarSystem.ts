@@ -139,7 +139,7 @@ export function createSolarSystem(): Model {
     tourExplode: 0.85,
     view: { distance: 140, elevation: 0.5 },
     usesTime: true,
-    update({ dt, explode, simDays }) {
+    update({ spin, explode, simDays }) {
       BODIES.forEach((body, i) => {
         const part = parts[i];
         if (!part) return;
@@ -166,8 +166,8 @@ export function createSolarSystem(): Model {
 
       for (const { path, orbit } of orbits) path.scale.setScalar(radiusFor(orbit, explode));
       belt.scale.setScalar(radiusFor(BELT_ORBIT, explode));
-      belt.rotation.y += dt * 0.02;
-      for (const s of spinners) s.obj.rotation.y += dt * s.speed;
+      belt.rotation.y += spin * 0.02;
+      for (const s of spinners) s.obj.rotation.y += spin * s.speed;
     },
   };
 }
