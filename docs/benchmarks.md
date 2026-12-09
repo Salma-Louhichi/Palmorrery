@@ -55,3 +55,22 @@ A dash means the fist was not held long enough to measure. The time twist starts
 - **Recorder.** The last "no hand" step was too short for slow reactions, and two sessions end before the hand leaves. The step is now 4 s, and the recorder previews the next prompt 1.5 s before it starts, to shorten reaction times in new sessions.
 
 To reproduce, run `npx vitest run packages/gesture-engine/test/replay.test.ts`. To add a session, see the [recordings README](../packages/gesture-engine/test/recordings/README.md).
+
+## Rendering and hand-tracking speed
+
+Measured on 9 December 2026 with `?bench`: 3 s of warm-up after the camera starts, then 10 s of measuring. Setup: an Apple M1 MacBook, Chrome 158 headless on the Metal GPU, Chrome's fake 640×480 camera, and a 1440×900 window at 2× pixel density. Frame times are between animation frames. Inference is the model's time per camera frame. Camera→scene runs from the moment the browser says a camera frame was captured (`requestVideoFrameCallback`) to the frame loop that hands its result to the scene; that frame is drawn right after.
+
+| Scene        | Particles | Tracking         |  fps | Frame p50 / p95 | Inference p50 / p95 | Camera→scene p50 / p95 |
+| ------------ | --------: | ---------------- | ---: | --------------- | ------------------- | ---------------------- |
+| Solar System |    47,005 | off              | 60.1 | 16.7 / 16.7 ms  | –                   | –                      |
+| Milky Way    |   112,475 | off              | 59.9 | 16.7 / 16.8 ms  | –                   | –                      |
+| Solar System |    47,005 | Web Worker, GPU  | 60.0 | 16.7 / 16.8 ms  | 12.3 / 13.9 ms      | 38.9 / 56.1 ms         |
+| Solar System |    47,005 | main thread, GPU | 60.0 | 16.7 / 16.8 ms  | 9.1 / 11.6 ms       | 42.2 / 60.2 ms         |
+
+What this shows:
+
+- **The particles cost the CPU almost nothing.** Every particle's position is fixed in its buffer; the planets move by moving their groups, and the twinkle is done in the vertex shader from a single time uniform. Going from 47,000 to 112,000 particles leaves the frame time at the 60 Hz display limit.
+- **On an M1, both tracking modes keep 60 fps.** The difference is where the 9–12 ms of inference goes. On the main thread it blocks the page 30 times a second, so scrolling, input and drawing all wait behind it. In the worker, the page only grabs the frame (`createImageBitmap`, which doesn't copy it) and posts it. On a slower laptop, where inference takes longer than a frame, that is the difference between dropping frames and not.
+- **The worker is no slower end to end.** Each frame is sent the moment the camera delivers it. Frames that arrive while the model is busy are dropped, never queued, so there is never a backlog. Inference itself is a few milliseconds slower in the worker, because it runs on its own GPU context.
+
+Run it yourself: open the app with `?bench` (add `&tracking=main` to compare). The report shows on screen and in the console, as a row for this table. These numbers came from a fake camera in a headless browser. Results with a real webcam, on battery, or on other machines will differ.

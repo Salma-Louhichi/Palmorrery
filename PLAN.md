@@ -198,14 +198,14 @@ palmorrery/
 
 **Goal:** fast and smooth on modest laptops, with numbers to prove it.
 
-- [ ] Move `HandLandmarker` into a **Web Worker** (send `ImageBitmap` frames as transferables) so the render loop never waits on ML
-- [ ] Frame dropping: never queue more than one frame for inference
-- [ ] GPU particles: move particle motion into custom vertex shaders (`ShaderMaterial`) and update only uniforms per frame
+- [x] Move `HandLandmarker` into a **Web Worker** (send `ImageBitmap` frames as transferables) so the render loop never waits on ML
+- [x] Frame dropping: never queue more than one frame for inference
+- [x] GPU particles: move particle motion into custom vertex shaders (`ShaderMaterial`) and update only uniforms per frame
 - [ ] Adaptive quality: lower particle count and DPR when FPS < 50 for 2 s
-- [ ] Performance HUD: FPS, frame time p50/p95, inference ms, end-to-end camera→motion latency
+- [x] Performance HUD: FPS, frame time p50/p95, inference ms, end-to-end camera→motion latency (`?bench` for a 10 s report)
 - [ ] Budgets enforced in CI: JS bundle (gzip) < 300 KB excluding the model; Lighthouse performance ≥ 90 on the intro page
 - [x] Self-host the MediaPipe WASM and model, loaded only when the camera starts
-- [ ] `docs/benchmarks.md`: before/after tables on your machine
+- [x] `docs/benchmarks.md`: worker vs main thread, 47k and 112k particles, on an M1
 
 **DoD:** 60 fps with ≥ 150k particles on your laptop; measured latency documented; budgets fail CI when exceeded.
 

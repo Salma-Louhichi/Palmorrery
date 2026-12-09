@@ -213,6 +213,22 @@ export class Stage {
     this.tiltTarget = THREE.MathUtils.clamp(this.tiltTarget + dTilt, -MAX_TILT, MAX_TILT);
   }
 
+  /** Particles in the scene right now (stars plus the model on screen). */
+  get particleCount(): number {
+    let n = 0;
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Points) n += o.geometry.getAttribute('position').count;
+    });
+    return n;
+  }
+
+  /** The GPU's name, where the browser reveals it. */
+  get gpuName(): string {
+    const gl = this.renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }
+
   get cameraDistance(): number {
     return this.camera.position.distanceTo(this.controls.target);
   }

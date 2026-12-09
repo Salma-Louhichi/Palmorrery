@@ -248,11 +248,7 @@ export class Hud {
     });
   }
 
-  setPerf(fps: number, inferenceMs: number | null, delegate: string | null): void {
-    const text =
-      inferenceMs === null
-        ? `${fps.toFixed(0)} fps`
-        : `${fps.toFixed(0)} fps · hand tracking ${inferenceMs.toFixed(1)} ms (${delegate})`;
+  setPerf(text: string): void {
     this.set('perf', text, () => (this.perf.textContent = text));
   }
 

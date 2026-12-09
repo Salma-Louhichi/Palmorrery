@@ -26,6 +26,8 @@ import type { RecorderPanel } from './tracking/Recorder';
 import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
 import { Tour } from './ui/Tour';
+import { RollingStats } from './perf/Stats';
+import { benchRow, perfLine, type BenchReport, type TrackingPerf } from './perf/report';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -260,9 +262,14 @@ startCamera.addEventListener('click', async () => {
   try {
     // Loaded on demand so mouse-only visitors never download MediaPipe.
     const { HandTracker } = await import('./tracking/HandTracker');
-    tracker = await HandTracker.create(video);
+    // `?tracking=main` runs the model on the main thread, to compare with the worker.
+    tracker = await HandTracker.create(
+      video,
+      params.get('tracking') === 'main' ? 'main' : 'worker',
+    );
     video.hidden = false;
     intro.hidden = true;
+    if (params.has('bench')) runBench();
     hud.showPart(stage.part(stage.selected), true);
   } catch (err) {
     console.error(err);
@@ -425,10 +432,64 @@ addEventListener('resize', () => {
 let last = performance.now();
 let fpsFrames = 0;
 let fpsSince = last;
+let fps = 0;
+const frameMs = new RollingStats();
+
+const trackingPerf = (): TrackingPerf | null =>
+  tracker && {
+    mode: tracker.mode,
+    delegate: tracker.delegate,
+    inference: tracker.inference.summary(),
+    latency: tracker.latency.summary(),
+  };
+
+// `?bench`: measure for 10 s after a 3 s warm-up, then show a report to paste into
+// docs/benchmarks.md (also left in window.palmorreryBench for scripts). Starting the camera
+// restarts it, so the model's start-up never counts.
+let benchRun = 0;
+function runBench(): void {
+  const run = ++benchRun;
+  hud.showNotice('Benchmark: measuring for 13 s. Keep this tab in front.');
+  setTimeout(() => {
+    if (run !== benchRun) return;
+    frameMs.clear();
+    tracker?.inference.clear();
+    tracker?.latency.clear();
+    let frames = 0;
+    const count = () => {
+      frames++;
+      if (run === benchRun) requestAnimationFrame(count);
+    };
+    const t0 = performance.now();
+    requestAnimationFrame(count);
+    setTimeout(() => {
+      if (run !== benchRun) return;
+      benchRun++;
+      const seconds = (performance.now() - t0) / 1000;
+      const report: BenchReport = {
+        userAgent: navigator.userAgent,
+        gpu: stage.gpuName,
+        devicePixelRatio: Math.min(devicePixelRatio, 2),
+        viewport: `${innerWidth}×${innerHeight}`,
+        particles: stage.particleCount,
+        seconds,
+        fps: frames / seconds,
+        frameMs: frameMs.summary(),
+        tracking: trackingPerf(),
+      };
+      Object.assign(window, { palmorreryBench: report });
+      console.info('Palmorrery benchmark', report, `\n${benchRow(report)}`);
+      hud.showNotice(benchRow(report));
+    }, 10_000);
+  }, 3_000);
+}
+if (params.has('bench')) runBench();
 
 function frame(now: number): void {
   // rAF timestamps can be earlier than the performance.now() taken at load: never go negative.
-  const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
+  const elapsed = now - last;
+  if (elapsed > 0 && elapsed < 1000) frameMs.add(elapsed);
+  const dt = Math.min(Math.max(elapsed / 1000, 0), 0.1);
   last = now;
 
   if (tracker) {
@@ -463,10 +524,10 @@ function frame(now: number): void {
 
   fpsFrames++;
   if (now - fpsSince >= 500) {
-    const fps = (fpsFrames * 1000) / (now - fpsSince);
+    fps = (fpsFrames * 1000) / (now - fpsSince);
     fpsFrames = 0;
     fpsSince = now;
-    hud.setPerf(fps, tracker ? tracker.inferenceMs : null, tracker?.delegate ?? null);
+    hud.setPerf(perfLine(fps, frameMs.summary(), trackingPerf()));
   }
 
   requestAnimationFrame(frame);

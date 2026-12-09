@@ -90,6 +90,19 @@ Webcam ─► MediaPipe HandLandmarker ─► @palmorrery/gesture-engine ─► 
   The **Moon** uses the main 52 terms of Meeus's lunar theory (ELP-2000/82) with ΔT, rotated to the same J2000 frame. **Eclipses** are found from those positions alone: at every new and full moon, the finder looks at how close the Sun and Moon (or the Moon and Earth's shadow) pass, compared with their apparent sizes and the Moon's parallax. See [Moon and eclipse accuracy](#moon-and-eclipse-accuracy).
 - **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests unless you turn on the recitation.
 
+### Performance
+
+On an Apple M1 in Chrome (details and method in [benchmarks](docs/benchmarks.md#rendering-and-hand-tracking-speed)):
+
+| Measure                                   |                   Result |
+| ----------------------------------------- | -----------------------: |
+| Frame rate, Milky Way (112,475 particles) |           60 fps (vsync) |
+| Frame time p95, with hand tracking on     |                  16.8 ms |
+| Hand-tracking inference, in a Web Worker  | 12.3 ms (p50) on the GPU |
+| Camera capture → scene, p50 / p95         |            39 ms / 56 ms |
+
+Hand tracking runs in a **Web Worker**: the page sends each camera frame as an `ImageBitmap` the moment it arrives, the worker runs MediaPipe on its own GPU context, and frames that arrive while it is busy are dropped rather than queued. If the worker can't start, it falls back to the main thread (`?tracking=main` forces that, for comparison). The live readout under the gesture panel shows fps, frame time, inference and camera-to-scene latency; `?bench` measures for 10 s and prints a report.
+
 ### Orbit accuracy
 
 The tests compare 80 positions (8 planets × 10 dates between 1810 and 2049) with **NASA JPL Horizons**. The Horizons data was fetched once by [`packages/orbital/scripts/fetch-horizons.mjs`](packages/orbital/scripts/fetch-horizons.mjs) and committed, so CI runs offline. Worst error measured:
