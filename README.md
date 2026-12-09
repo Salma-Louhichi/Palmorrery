@@ -6,6 +6,8 @@ A 3D orrery that you control with hand gestures through your webcam. Everything 
 
 **Live: [salma-louhichi.github.io/Palmorrery](https://salma-louhichi.github.io/Palmorrery/)**
 
+[![npm: @palmorrery/gesture-engine](https://img.shields.io/npm/v/@palmorrery/gesture-engine?label=%40palmorrery%2Fgesture-engine)](https://www.npmjs.com/package/@palmorrery/gesture-engine) [![CI](https://github.com/Salma-Louhichi/Palmorrery/actions/workflows/ci.yml/badge.svg)](https://github.com/Salma-Louhichi/Palmorrery/actions/workflows/ci.yml)
+
 ![Palmorrery: a hand spreads the solar system apart, rotates it, then moves through the Milky Way, the Earth and the Sun](docs/demo.gif)
 
 > Status: gestures, real NASA orbits, the Moon and eclipses, replay testing, Web Worker tracking, gestures you teach it yourself, and browser tests on every deploy are done. Classroom mode is live too. What's left is in [PLAN.md](PLAN.md).
@@ -124,7 +126,7 @@ Each gesture in the panel is acted out by a small animated gold hand. The hand i
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **`packages/gesture-engine`**: pure TypeScript with no DOM or WebGL dependencies. It turns raw landmarks into stable gestures:
+- **`packages/gesture-engine`** ([on npm](https://www.npmjs.com/package/@palmorrery/gesture-engine): `npm install @palmorrery/gesture-engine`): pure TypeScript with no DOM or WebGL dependencies. It turns raw landmarks into stable gestures:
   - **Invariant features.** Finger extension comes from joint angles and reach ratios, so it doesn't change with hand position, size or 3D rotation (this is tested).
   - **Rule-based classifier** with **hysteresis** for pinch, so it doesn't flicker at the threshold.
   - **Debouncing.** A gesture must be held for 120 ms before it counts.

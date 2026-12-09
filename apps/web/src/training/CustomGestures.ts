@@ -1,4 +1,5 @@
 import {
+  type Gesture,
   handVector,
   KnnClassifier,
   type HandFrame,
@@ -43,9 +44,22 @@ export class CustomGestures {
     }
   }
 
-  /** The action to run now, if a learned gesture has just been held long enough. */
-  update(hands: readonly HandFrame[] | null, now: number): ActionId | null {
+  /**
+   * The action to run now, if a learned gesture has just been held long enough. `builtIn`
+   * is what the app's own recogniser sees: while that is the peace sign (which already
+   * switches model), learned gestures stay quiet, so one hand sign never does two things.
+   */
+  update(
+    hands: readonly HandFrame[] | null,
+    now: number,
+    builtIn: Gesture = 'none',
+  ): ActionId | null {
     if (!this.classifier || !hands) return null;
+    if (builtIn === 'peace') {
+      this.firer.reset();
+      this.last = null;
+      return null;
+    }
     const hand = hands[0];
     this.last = hand
       ? this.classifier.predictVector(handVector(hand.landmarks, hand.handedness))

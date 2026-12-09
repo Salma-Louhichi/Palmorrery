@@ -622,7 +622,9 @@ function frame(now: number): void {
     recorder?.update(now, true, hands);
     trainer?.update(hands, now);
     // While examples are being recorded, the hand teaches instead of steering.
-    const learned = trainer?.capturing ? null : custom.update(hands, now);
+    const learned = trainer?.capturing
+      ? null
+      : custom.update(hands, now, gestureState?.primary?.gesture);
     if (learned) runAction(learned);
     if (hands) {
       gestureState = engine.update(hands, now);

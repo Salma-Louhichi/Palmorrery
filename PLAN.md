@@ -274,7 +274,7 @@ Recruiters spend about 30 seconds on a repo. This phase is about those 30 second
 - [ ] **README:** hero GIF in the first screen, live demo link, one-paragraph pitch, feature list, architecture diagram, performance table, "How it works", "Design decisions", and running it locally in 3 commands
 - [ ] `docs/architecture.md` + Excalidraw diagram
 - [ ] 3–5 ADRs: "Why rule-based before ML", "Worker vs main thread", "Durable Objects vs Node server", "k-NN vs MLP", "Visual distance compression"
-- [ ] Publish `@palmorrery/gesture-engine` on npm with its own README and example
+- [x] Publish `@palmorrery/gesture-engine` on npm with its own README and example (0.1.0, 9 Dec 2026)
 - [ ] 60–90 s demo video (OBS) on YouTube/LinkedIn
 - [ ] Write-up on dev.to or LinkedIn: "How I built a gesture-controlled orrery in the browser"
 - [ ] CV bullet with real measured numbers

@@ -51,9 +51,25 @@ test('trains both gesture models without breaking the policy', async ({ page }) 
   const violations = await watchViolations(page);
   await page.goto('./?mode=mouse&train');
   await page.locator('.trainer-files input[type=file]').setInputFiles('e2e/fixtures/gestures.json');
-  await expect(page.locator('.trainer-status')).toContainText('Imported 2 gestures');
-  await page.getByRole('button', { name: 'Train' }).click();
-  await expect(page.locator('.trainer-status')).toContainText('never saw', { timeout: 60_000 });
+  await expect(page.locator('.trainer-status')).toContainText('Loaded 2 gestures');
+  await page.getByRole('button', { name: 'Teach the app' }).click();
+  await expect(page.locator('.trainer-verdict:not(.lookalike)')).toContainText('out of', {
+    timeout: 60_000,
+  });
   await expect(page.locator('.trainer-results tbody tr')).toHaveCount(2);
+  // The fixture's "peace" is the app's own peace sign: the trainer says so.
+  await expect(page.locator('.trainer-report')).toContainText(
+    'looks a lot like the app’s own peace sign',
+  );
+
+  // Saved gestures are listed, and one can be deleted on its own.
+  await page.getByRole('button', { name: 'Use these gestures' }).click();
+  const active = page.locator('.trainer-active');
+  await expect(active).toContainText('“peace”');
+  await expect(active).toContainText('“pinch”');
+  await page.getByRole('button', { name: 'Delete pinch' }).click();
+  await expect(active).not.toContainText('“pinch”');
+  await expect(active).toContainText('“peace”');
+  await expect(page.locator('.trainer-status')).toContainText('was deleted');
   expect(await violations()).toEqual([]);
 });
