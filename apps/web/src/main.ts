@@ -360,12 +360,12 @@ const openTrainer = async () => {
     import('./training/TrainerPanel'),
     savedTraining,
   ]);
-  trainer = new TrainerPanel(
-    custom,
-    saved,
-    () => tracker !== null,
-    () => (trainer = null),
-  );
+  trainer = new TrainerPanel(custom, saved, {
+    video,
+    hasCamera: () => tracker !== null,
+    startCamera: () => startCamera.click(),
+    onClose: () => (trainer = null),
+  });
 };
 $('teach').addEventListener('click', () => void openTrainer());
 if (params.has('train')) void openTrainer();

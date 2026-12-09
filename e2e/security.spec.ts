@@ -48,28 +48,31 @@ test('hand tracking starts in its worker without breaking the policy', async ({ 
 });
 
 test('trains both gesture models without breaking the policy', async ({ page }) => {
+  test.setTimeout(120_000);
   const violations = await watchViolations(page);
   await page.goto('./?mode=mouse&train');
+  const trainer = page.locator('.trainer');
+  await expect(trainer.getByRole('button', { name: /Teach your first gesture/ })).toBeVisible();
+
+  // Recorded examples without a model: loading them goes straight to learning, then Try it.
   await page.locator('.trainer-files input[type=file]').setInputFiles('e2e/fixtures/gestures.json');
-  await expect(page.locator('.trainer-status')).toContainText('Loaded 2 gestures');
-  await page.getByRole('button', { name: 'Teach the app' }).click();
-  await expect(page.locator('.trainer-verdict:not(.lookalike)')).toContainText('out of', {
-    timeout: 60_000,
-  });
+  await expect(page.locator('.tg-score summary')).toContainText('out of', { timeout: 90_000 });
+  await expect(page.locator('.tg-meters li')).toHaveCount(2);
   await expect(page.locator('.trainer-results tbody tr')).toHaveCount(2);
   // The fixture's "peace" is the app's own peace sign: the trainer says so.
-  await expect(page.locator('.trainer-report')).toContainText(
-    'looks a lot like the app’s own peace sign',
-  );
+  await expect(trainer).toContainText('looks like the app’s own peace sign');
 
-  // Saved gestures are listed, and one can be deleted on its own.
-  await page.getByRole('button', { name: 'Use these gestures' }).click();
-  const active = page.locator('.trainer-active');
-  await expect(active).toContainText('“peace”');
-  await expect(active).toContainText('“pinch”');
-  await page.getByRole('button', { name: 'Delete pinch' }).click();
-  await expect(active).not.toContainText('“pinch”');
-  await expect(active).toContainText('“peace”');
-  await expect(page.locator('.trainer-status')).toContainText('was deleted');
+  // Saved gestures become cards; one can be deleted on its own.
+  await trainer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.tg-gesture')).toHaveCount(2);
+  await trainer.getByRole('button', { name: 'Delete pinch' }).click();
+  await expect(page.locator('.tg-gesture')).toHaveCount(1);
+  await expect(page.locator('.tg-gesture')).toContainText('peace');
+  await expect(page.locator('.tg-toast')).toContainText('was deleted');
+
+  // The guided steps: pick an action, then the camera stage asks for the camera.
+  await trainer.getByRole('button', { name: /Teach a new gesture/ }).click();
+  await trainer.getByRole('button', { name: /Previous model/ }).click();
+  await expect(trainer.getByRole('button', { name: 'Turn on the camera' })).toBeVisible();
   expect(await violations()).toEqual([]);
 });

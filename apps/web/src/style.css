@@ -2303,3 +2303,691 @@ button {
   font-size: 10px;
   white-space: nowrap;
 }
+
+/* ---- Teach a gesture: a guided, hands-on flow ---- */
+
+.trainer.tg {
+  top: 50%;
+  left: 50%;
+  width: min(520px, calc(100vw - 2 * var(--edge)));
+  max-height: calc(100dvh - 2 * var(--edge));
+  gap: 14px;
+  padding: 18px 20px 20px;
+  transform: translate(-50%, -50%);
+  border-color: var(--hair-strong);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+}
+
+.tg-header {
+  display: grid !important;
+  grid-template-columns: 32px 1fr 32px;
+  align-items: center;
+  row-gap: 10px;
+}
+
+.tg-header h2 {
+  font-size: 22px;
+  text-align: center;
+}
+
+.tg-spacer {
+  width: 32px;
+}
+
+.tg-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.tg-icon svg,
+.tg-gesture-icon svg,
+.tg-action svg,
+.tg-stage.off svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tg-icon:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.tg-icon.danger:hover {
+  border-color: #ffb4a8;
+  color: #ffb4a8;
+}
+
+/* Progress dots under the title. */
+.tg-steps {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-steps li {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hair-strong);
+  transition: background 0.3s;
+}
+
+.tg-steps li.done {
+  background: var(--accent);
+}
+
+.tg-steps li.now {
+  background: var(--gold);
+}
+
+.tg-lede {
+  margin: 0;
+  color: #c9d2e3;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+/* Home: your gestures as cards, and a big "teach" card. */
+.tg-gestures {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-gesture {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.tg-gesture b {
+  display: block;
+  font-size: 14px;
+}
+
+.tg-gesture-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tg-gesture-icon.small {
+  width: 28px;
+  height: 28px;
+}
+
+.tg-select {
+  height: 26px !important;
+  margin-top: 2px;
+  padding: 0 4px !important;
+  border: 0 !important;
+  color: var(--muted);
+  font-size: 12px !important;
+}
+
+.tg-card-btn {
+  padding: 14px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: left;
+  transition:
+    transform 0.15s,
+    background 0.2s;
+}
+
+.tg-card-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(110, 231, 210, 0.22);
+}
+
+.tg-new {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tg-new b {
+  display: block;
+  font-size: 15px;
+}
+
+.tg-new small {
+  color: var(--muted);
+}
+
+.tg-plus {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.tg-hero {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  color: #c9d2e3;
+}
+
+.tg-hero-hand {
+  font-size: 54px;
+  animation: tg-wave 2.4s ease-in-out infinite;
+  transform-origin: 70% 80%;
+}
+
+@keyframes tg-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(14deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+}
+
+.tg-toast {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  animation: rise 0.4s ease-out;
+}
+
+.tg-files {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.tg-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tg-link:hover {
+  color: var(--text);
+}
+
+.tg-link.danger:hover {
+  color: #ffb4a8;
+}
+
+/* Pick an action: a grid of picture cards. */
+.tg-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.tg-actions .tg-card-btn {
+  padding: 14px 8px;
+  border-style: solid;
+  border-color: var(--hair);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.tg-actions .tg-card-btn:hover,
+.tg-actions .tg-card-btn.chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tg-action {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.tg-action span {
+  color: var(--text);
+}
+
+/* Show your sign: the name and what it does. */
+.tg-what {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.tg-what .tg-gesture-icon {
+  grid-row: span 2;
+}
+
+.tg-what small {
+  color: var(--muted);
+}
+
+.tg-name {
+  width: 100%;
+  height: auto !important;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  border-bottom: 1px dashed var(--hair-strong) !important;
+  border-radius: 0 !important;
+  font-family: var(--serif) !important;
+  font-size: 19px !important;
+}
+
+.tg-name:focus {
+  border-bottom-color: var(--accent) !important;
+  outline: none;
+}
+
+/* The live camera stage. */
+.tg-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  background: #050812;
+}
+
+.tg-video {
+  width: 100%;
+  height: 100%;
+}
+
+.tg-ring {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.tg-ring circle {
+  fill: none;
+  stroke-width: 2.2;
+}
+
+.tg-ring .track {
+  stroke: rgba(255, 255, 255, 0.12);
+}
+
+.tg-ring .fill {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(110, 231, 210, 0.7));
+}
+
+.tg-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: none;
+  text-align: center;
+}
+
+.tg-overlay.count {
+  font-family: var(--serif);
+  font-size: 96px;
+  color: var(--text);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+  animation: tg-pulse 0.5s ease-out infinite;
+}
+
+.tg-overlay.done {
+  font-size: 80px;
+  color: var(--accent);
+  animation: tg-pop 0.5s ease-out;
+}
+
+.tg-overlay.warn {
+  background: rgba(6, 9, 20, 0.7);
+  color: var(--gold);
+  font-size: 15px;
+}
+
+@keyframes tg-pulse {
+  from {
+    transform: scale(1.25);
+    opacity: 0.4;
+  }
+}
+
+@keyframes tg-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+  }
+}
+
+.tg-chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(6, 9, 20, 0.75);
+  color: var(--gold);
+  font-size: 11.5px;
+}
+
+.tg-chip.found {
+  color: var(--accent);
+}
+
+.tg-stage.off {
+  gap: 10px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.tg-stage.off p {
+  margin: 0;
+  color: #c9d2e3;
+}
+
+/* Buttons. */
+.tg-controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tg-btn {
+  min-width: 120px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 21px;
+  background: none;
+  font-weight: 600;
+}
+
+.tg-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.tg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tg-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.tg-btn.record {
+  border-color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.12);
+}
+
+.tg-btn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff6b6b;
+}
+
+.tg-recording {
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: #ff6b6b;
+  font-weight: 600;
+  animation: tg-blink 1s step-end infinite;
+}
+
+@keyframes tg-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Learning. */
+.tg-learning {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 10px 0 6px;
+  text-align: center;
+}
+
+.tg-learn-ring {
+  width: 150px;
+  height: 150px;
+  transform: rotate(-90deg);
+}
+
+.tg-learn-ring circle {
+  fill: none;
+  stroke-width: 6;
+}
+
+.tg-learn-ring .track {
+  stroke: var(--hair);
+}
+
+.tg-learn-ring .fill {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s;
+}
+
+.tg-learn-pct {
+  position: absolute;
+  top: 66px;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.tg-learning p {
+  margin: 0;
+  color: #c9d2e3;
+}
+
+/* Try it: live meters and the "Recognised!" pop. */
+.tg-try {
+  position: relative;
+}
+
+.tg-celebrate {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: grid;
+  justify-items: center;
+  padding: 8px 16px;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tg-celebrate b {
+  font-size: 16px;
+}
+
+.tg-celebrate.pop {
+  animation: tg-celebrate 1.8s ease-out forwards;
+}
+
+@keyframes tg-celebrate {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.08);
+  }
+  20%,
+  75% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.tg-meters {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-meters li {
+  display: grid;
+  grid-template-columns: auto 90px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.tg-meters b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-meter {
+  --v: 0;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--hair);
+}
+
+.tg-meter span {
+  display: block;
+  width: calc(var(--v) * 100%);
+  height: 100%;
+  border-radius: 5px;
+  background: var(--muted);
+  transition: width 0.12s linear;
+}
+
+.tg-meter.lit span {
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(110, 231, 210, 0.8);
+}
+
+.tg-score summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.tg-score.good summary {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tg-score.meh summary {
+  background: rgba(246, 179, 92, 0.12);
+  color: var(--gold);
+}
+
+.tg-details {
+  display: grid;
+  gap: 8px;
+  padding: 10px 4px 0;
+  color: var(--muted);
+}
+
+.tg-details p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.tg-warn {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(246, 179, 92, 0.12);
+  color: var(--gold);
+}
+
+/* Phones: a full-height sheet. */
+@media (max-width: 640px) {
+  .trainer.tg {
+    inset: calc(var(--edge) + env(safe-area-inset-top)) var(--edge) var(--edge);
+    width: auto;
+    max-height: none;
+    transform: none;
+  }
+}
+
+/* The old trainer's left-aligned buttons don't apply to the new flow. */
+.trainer.tg .tg-btn.primary {
+  justify-self: center;
+  padding: 0 18px;
+}
