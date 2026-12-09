@@ -10,13 +10,6 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return el as T;
 };
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 const GESTURE_NAMES: Record<Gesture, string> = {
   none: 'None',
   open: 'Open',
@@ -55,6 +48,9 @@ export class Hud {
   readonly zoomIn = $<HTMLButtonElement>('zoom-in');
   readonly zoomOut = $<HTMLButtonElement>('zoom-out');
   readonly resetView = $<HTMLButtonElement>('reset-view');
+  readonly dateInput = $<HTMLInputElement>('date');
+  readonly nowButton = $<HTMLButtonElement>('now');
+  readonly eventsSelect = $<HTMLSelectElement>('events');
 
   private readonly title = $('title');
   private readonly subtitle = $('subtitle');
@@ -69,7 +65,7 @@ export class Hud {
   private readonly explodeValue = $('explode-value');
   private readonly info = $('info');
   private readonly perf = $('perf');
-  private readonly date = $<HTMLTimeElement>('date');
+  private readonly eventCaption = $('event-caption');
   private readonly scrub = $('scrub');
   private readonly cursor = $('cursor');
   private readonly tourText = $('tour-text');
@@ -208,11 +204,38 @@ export class Hud {
     this.tourText.textContent = active ? `Stop tour · ${step + 1} of ${total}` : 'Guided tour';
   }
 
+  /** Shows the date (UT) in the date field, unless the visitor is typing in it. */
   setDate(date: Date): void {
-    const text = dateFormat.format(date);
-    this.set('date', text, () => {
-      this.date.textContent = text;
-      this.date.dateTime = date.toISOString().slice(0, 10);
+    if (Number.isNaN(date.getTime())) return;
+    const value = date.toISOString().slice(0, 10);
+    if (document.activeElement === this.dateInput) return;
+    this.set('date', value, () => (this.dateInput.value = value));
+  }
+
+  /** Fills the events menu; `onPick` gets the chosen event's index. */
+  setEvents(labels: readonly string[], onPick: (index: number) => void): void {
+    const first = this.eventsSelect.options[0];
+    this.eventsSelect.replaceChildren(
+      ...(first ? [first] : []),
+      ...labels.map((label, i) => {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = label;
+        return option;
+      }),
+    );
+    this.eventsSelect.addEventListener('change', () => {
+      const i = this.eventsSelect.value;
+      this.eventsSelect.value = '';
+      if (i !== '') onPick(Number(i));
+    });
+  }
+
+  /** What is happening on the current date (an eclipse, a landing), or null. */
+  setEventCaption(text: string | null): void {
+    this.set('event', text ?? '', () => {
+      this.eventCaption.hidden = text === null;
+      this.eventCaption.textContent = text ?? '';
     });
   }
 

@@ -18,6 +18,7 @@ import { createGalaxy } from './scene/models/galaxy';
 import { createEarthInterior, createSunInterior } from './scene/models/layered';
 import { createSolarSystem } from './scene/models/solarSystem';
 import { Stage } from './scene/Stage';
+import { clampDate, EventWatcher, FIRST_DATE, LAST_DATE, presetEvents } from './scene/timeline';
 import { coverMap } from './tracking/coverMap';
 import { HandOverlay } from './tracking/HandOverlay';
 import type { HandTracker } from './tracking/HandTracker';
@@ -202,6 +203,40 @@ const controller = new GestureController({
   },
 });
 
+// ---- Dates and events ------------------------------------------------------
+
+const MIN_DAYS = daysSinceJ2000(FIRST_DATE);
+const MAX_DAYS = daysSinceJ2000(LAST_DATE);
+const simDate = () => new Date(J2000_MS + simDays * DAY_MS);
+
+const events = presetEvents(new Date());
+const watcher = new EventWatcher(events);
+
+/** Goes to a date and stops there, optionally flying to a part (the Moon for an eclipse). */
+const jumpTo = (date: Date, focus: string | null = null) => {
+  simDays = daysSinceJ2000(clampDate(date));
+  playing = false;
+  hud.setPlaying(false);
+  if (focus && stage.model.usesTime) {
+    stage.select(focus);
+    stage.focusOn(focus, 22);
+  }
+};
+
+hud.setEvents(
+  events.map((e) => e.label),
+  (i) => {
+    const e = events[i];
+    if (e) jumpTo(e.date, e.focus);
+  },
+);
+hud.dateInput.addEventListener('change', () => {
+  const picked = new Date(`${hud.dateInput.value}T12:00:00Z`);
+  if (!Number.isNaN(picked.getTime())) jumpTo(picked);
+});
+const goToNow = () => (simDays = daysSinceJ2000(new Date()));
+hud.nowButton.addEventListener('click', goToNow);
+
 /** Speed slider is logarithmic: 0 → 1 day/s, 4 → 10,000 days/s. */
 const daysPerSecond = () => 10 ** Number(hud.speedInput.value);
 
@@ -363,6 +398,10 @@ addEventListener('keydown', (e) => {
     case 'R':
       stage.resetView();
       break;
+    case 'n':
+    case 'N':
+      goToNow();
+      break;
     default:
       return;
   }
@@ -406,10 +445,14 @@ function frame(now: number): void {
   tour?.update(dt);
   if (scrubRate !== null) simDays += dt * scrubRate;
   else if (playing) simDays += dt * daysPerSecond();
+  // The orbital elements are fitted to 1800–2050: stop at either end.
+  simDays = Math.min(MAX_DAYS, Math.max(MIN_DAYS, simDays));
   stage.update(dt, now / 1000, simDays);
 
   hud.setExplode(stage.explodeAmount);
-  hud.setDate(new Date(J2000_MS + simDays * DAY_MS));
+  const date = simDate();
+  hud.setDate(date);
+  hud.setEventCaption(stage.model.usesTime ? watcher.captionAt(date) : null);
 
   fpsFrames++;
   if (now - fpsSince >= 500) {

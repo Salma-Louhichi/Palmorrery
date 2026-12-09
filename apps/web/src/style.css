@@ -899,10 +899,58 @@ button {
   border-color: var(--accent);
 }
 
-#date {
-  min-width: 92px;
+#date,
+.events select {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 3px;
+  background: none;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+}
+
+#date:hover,
+.events select:hover {
+  border-color: var(--accent);
+}
+
+#date::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.events select {
+  max-width: 110px;
+}
+
+.events option {
+  background: var(--ink);
+}
+
+.dock {
+  position: relative;
+}
+
+/* What is happening on this date, floating above the dock. */
+.event-caption {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  color: var(--gold);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.event-caption[hidden] {
+  display: none;
 }
 
 .scrub {

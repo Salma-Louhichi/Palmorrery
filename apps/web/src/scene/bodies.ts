@@ -1,7 +1,8 @@
 /**
  * Body data. Physical values from NASA's planetary fact sheets.
  * Planet positions come from @palmorrery/orbital (JPL Keplerian elements); `orbit` here is
- * only the size of each path in the scene. The Moon still uses a simple circular orbit.
+ * only the size of each path in the scene. The Moon's direction comes from the same package
+ * (Meeus's lunar theory); its distance from Earth is compressed like the rest.
  */
 export type Surface = 'sun' | 'rocky' | 'banded' | 'earth' | 'icy';
 
@@ -198,13 +199,6 @@ const DAY_MS = 86_400_000;
 
 /** Days since the J2000 epoch (2000-01-01 12:00 UTC). */
 export const daysSinceJ2000 = (date: Date): number => (date.getTime() - J2000_MS) / DAY_MS;
-
-/** Approximate mean longitude (radians) on a circular orbit for the given date. */
-export function meanLongitude(body: Body, days: number): number {
-  if (body.periodDays === 0) return 0;
-  const deg = body.longitudeJ2000 + (360 * days) / body.periodDays;
-  return (((deg % 360) + 360) % 360) * (Math.PI / 180);
-}
 
 /** Earth's Moon. Its orbit is around Earth, in scene units. */
 export const MOON: Body = {

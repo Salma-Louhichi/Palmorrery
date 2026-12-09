@@ -80,6 +80,8 @@ export class Stage {
   private labelsVisible = true;
 
   private camTween: CameraTween | null = null;
+  /** A part to fly the camera to once this frame's positions are known. */
+  private pendingFocus: { id: string; distance: number } | null = null;
   private readonly views = new ViewMemory(safeStorage());
   private lastViewSave = 0;
 
@@ -267,6 +269,14 @@ export class Stage {
     this.zoomAt(innerWidth / 2, innerHeight / 2, factor);
   }
 
+  /**
+   * Flies the camera to a part, `distance` away, keeping the viewing direction. Done on the
+   * next update, after the model has placed its parts for the (possibly new) date.
+   */
+  focusOn(id: string, distance: number): void {
+    this.pendingFocus = { id, distance };
+  }
+
   /** Pans the view by a number of screen pixels. */
   panBy(dx: number, dy: number): void {
     const distance = this.cameraDistance;
@@ -421,6 +431,16 @@ export class Stage {
     this.controls.update();
     this.camera.updateMatrixWorld();
     this.pivot.updateMatrixWorld(true);
+    if (this.pendingFocus) {
+      const { id, distance } = this.pendingFocus;
+      this.pendingFocus = null;
+      const part = this.part(id);
+      if (part) {
+        const at = part.object.localToWorld(part.center.clone());
+        const offset = this.camera.position.clone().sub(this.controls.target).setLength(distance);
+        this.tweenCamera(at.clone().add(offset), at, 1.1);
+      }
+    }
     this.rememberView(time);
 
     this.applyPulls(model, dt);

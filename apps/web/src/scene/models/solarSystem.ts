@@ -1,13 +1,15 @@
 import {
   DAYS_PER_CENTURY,
   heliocentricAt,
+  moonAt,
+  moonDirection,
   orbitPath,
   PLANET_ELEMENTS,
   type PlanetId,
   type Vec3,
 } from '@palmorrery/orbital';
 import * as THREE from 'three';
-import { BODIES, MOON, meanLongitude, type Body } from '../bodies';
+import { BODIES, MOON, type Body } from '../bodies';
 import {
   createBodyParticles,
   createCloud,
@@ -156,9 +158,10 @@ export function createSolarSystem(): Model {
 
       const earth = parts[earthIndex]?.object.position;
       if (earth) {
+        // Real direction from Earth (so eclipses line up), at a compressed distance.
         const r = THREE.MathUtils.lerp(2.1, MOON.orbit, explode);
-        const a = meanLongitude(MOON, simDays);
-        moonObject.position.set(earth.x + r * Math.cos(a), earth.y, earth.z - r * Math.sin(a));
+        const d = moonDirection(moonAt(simDays / DAYS_PER_CENTURY));
+        toScene(d, 1 / r, moonObject.position).add(earth);
       }
 
       for (const { path, orbit } of orbits) path.scale.setScalar(radiusFor(orbit, explode));
