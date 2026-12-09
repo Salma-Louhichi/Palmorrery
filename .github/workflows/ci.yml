@@ -73,6 +73,8 @@ jobs:
     needs: [check, budgets]
     runs-on: ubuntu-latest
     permissions:
+      actions: read # to find this run's site artifact
+      contents: read
       pages: write
       id-token: write
     environment:
