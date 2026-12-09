@@ -6,7 +6,13 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "allowImportingTsExtensions": true
   },
-  "include": ["*.ts", "../playwright.config.ts", "../apps/web/vite.config.ts"]
+  "include": [
+    "*.ts",
+    "../playwright.config.ts",
+    "../apps/web/vite.config.ts",
+    "../apps/web/security-headers.ts"
+  ]
 }

@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
+import { netlifyHeaders, SECURITY_HEADERS } from './security-headers.ts';
 
 /** The commit being built: Netlify's, GitHub's, or the local checkout's. */
 function commit(): string {
@@ -27,6 +28,7 @@ const versionFile = (): Plugin => ({
       fileName: 'version.json',
       source: `${JSON.stringify({ commit: commit(), builtAt: new Date().toISOString() })}\n`,
     });
+    this.emitFile({ type: 'asset', fileName: '_headers', source: netlifyHeaders() });
   },
 });
 
@@ -38,5 +40,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
   },
   server: { port: 5173 },
-  preview: { port: 4173 },
+  preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS },
 });

@@ -33,7 +33,12 @@ function describeCameraError(err: unknown): string {
 
 /** Starts the worker and waits for its model, or rejects so the page can fall back. */
 function startWorker(): Promise<{ worker: Worker; delegate: Delegate }> {
-  const worker = new Worker(new URL('./tracker.worker.ts', import.meta.url), { type: 'module' });
+  // Production builds the worker as a classic script, so MediaPipe loads its WASM glue with
+  // importScripts and the page's Content Security Policy can forbid eval. The dev server only
+  // serves ES modules, so there it is a module worker (see the fallback in the worker).
+  const worker = import.meta.env.DEV
+    ? new Worker(new URL('./tracker.worker.ts', import.meta.url), { type: 'module' })
+    : new Worker(new URL('./tracker.worker.ts', import.meta.url));
   return new Promise((resolve, reject) => {
     const fail = (why: unknown) => {
       clearTimeout(timer);

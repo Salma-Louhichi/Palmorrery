@@ -14,8 +14,9 @@ declare const self: {
   import?: (url: string) => Promise<void>;
 };
 
-// MediaPipe loads its WASM glue with importScripts, which module workers don't have; it then
-// tries `self.import`. The glue is a classic script that defines a global, so run it as one.
+// Dev server only (production runs this as a classic worker, where importScripts works and
+// this is never called): module workers have no importScripts, so MediaPipe tries
+// `self.import`. The glue is a classic script that defines a global, so run it as one.
 self.import = async (url: string) => {
   const code = await (await fetch(url)).text();
   (0, eval)(code);
