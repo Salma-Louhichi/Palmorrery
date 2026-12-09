@@ -33,7 +33,7 @@ jobs:
           done
           echo "::error::The live site did not serve $WANT within 10 minutes (is it public?)"
           exit 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
