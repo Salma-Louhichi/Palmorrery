@@ -1512,6 +1512,23 @@ button {
     max-height: calc(100dvh - 2 * var(--edge));
   }
 
+  /* Under the header, left of the corner buttons ("body" outranks the general rule below). */
+  body .classroom-pill {
+    top: calc(var(--edge) + env(safe-area-inset-top) + 104px);
+    left: var(--edge);
+    max-width: calc(100vw - 2 * var(--edge) - 56px);
+    transform: none;
+  }
+
+  /* Short on room: a raised hand replaces the "watching" count. */
+  .classroom-pill.alert .pill-main span:not(.pill-hands) {
+    display: none;
+  }
+
+  .classroom-code {
+    font-size: 22px;
+  }
+
   .classroom-share {
     grid-template-columns: 96px 1fr;
   }
@@ -1902,7 +1919,8 @@ button {
 
 .classroom-code {
   font-family: var(--serif);
-  font-size: 30px;
+  font-size: 26px;
+  white-space: nowrap;
   letter-spacing: 0.04em;
   color: var(--accent);
 }
@@ -1973,6 +1991,79 @@ button {
 }
 
 .classroom-status.driving {
+  color: var(--gold);
+}
+
+.classroom .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.classroom[hidden],
+.classroom-pill[hidden] {
+  display: none;
+}
+
+/* The class at a glance while the panel is hidden. */
+.classroom-pill {
+  position: fixed;
+  top: var(--edge);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 2 * var(--edge));
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--accent);
+  border-radius: 22px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  font-size: 12.5px;
+}
+
+.classroom-pill.alert {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(246, 179, 92, 0.2);
+}
+
+.classroom-pill .text-btn {
+  border-radius: 18px;
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+.pill-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  white-space: nowrap;
+}
+
+.pill-main:hover {
+  background: var(--accent-soft);
+}
+
+.pill-main b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.pill-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.pill-main .pill-hands {
   color: var(--gold);
 }
 

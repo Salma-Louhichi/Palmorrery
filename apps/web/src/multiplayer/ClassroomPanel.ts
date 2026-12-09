@@ -89,13 +89,75 @@ export class ClassroomPanel {
   private lastPointer = 0;
   private lastPointerAt = '';
   private readonly pointers = new PointerLayer();
+  /**
+   * The class at a glance while the panel is hidden: code, who is watching, raised hands,
+   * and End class (or Raise hand and Leave). Tapping it opens the panel again.
+   */
+  private readonly pill = el('div', { className: 'classroom-pill', hidden: true });
+  private readonly glance = { code: '', status: '', hands: [] as string[] };
 
   constructor(
     private readonly hooks: ClassroomHooks,
     private readonly onClose: () => void,
   ) {
-    document.body.append(this.root);
+    this.pill.setAttribute('role', 'region');
+    this.pill.setAttribute('aria-label', 'Class');
+    document.body.append(this.root, this.pill);
     this.renderStart();
+  }
+
+  /** Shows the panel again (from the bar, or the Classroom button). */
+  show(): void {
+    this.root.hidden = false;
+    this.pill.hidden = true;
+    this.glance.hands = [];
+  }
+
+  /** Hides the panel; the class goes on, summed up in the small bar. */
+  private hide(): void {
+    this.root.hidden = true;
+    this.pill.hidden = false;
+    this.renderPill();
+  }
+
+  private hideButton(): HTMLButtonElement {
+    const b = el('button', { type: 'button', className: 'icon-btn' }, '×');
+    b.setAttribute('aria-label', 'Hide this panel (the class goes on)');
+    b.title = 'Hide (the class goes on)';
+    b.addEventListener('click', () => this.hide());
+    return b;
+  }
+
+  private renderPill(): void {
+    if (this.pill.hidden) return;
+    const { code, status, hands } = this.glance;
+    const open = el('button', { type: 'button', className: 'pill-main' });
+    open.setAttribute('aria-label', 'Open the class panel');
+    open.append(el('b', {}, formatCode(code)), el('span', {}, status));
+    if (hands.length) {
+      const names =
+        hands.length > 2 ? `${hands.slice(-2).join(', ')} +${hands.length - 2}` : hands.join(', ');
+      open.append(el('span', { className: 'pill-hands' }, `✋ ${names}`));
+    }
+    open.addEventListener('click', () => this.show());
+    this.pill.classList.toggle('alert', hands.length > 0);
+    const extra: HTMLElement[] = [];
+    if (this.viewer) {
+      const hand = el('button', { type: 'button', className: 'text-btn' }, '✋');
+      hand.setAttribute('aria-label', 'Raise hand');
+      hand.addEventListener('click', () => {
+        this.viewer?.raiseHand();
+        this.hooks.notice('Hand raised');
+      });
+      extra.push(hand);
+    }
+    this.pill.replaceChildren(open, ...extra, this.closeButton(this.host ? 'End class' : 'Leave'));
+  }
+
+  /** Sets the bar's status line ("3 watching", "Following the teacher"). */
+  private setGlance(status: string): void {
+    this.glance.status = status;
+    this.renderPill();
   }
 
   get following(): boolean {
@@ -131,6 +193,7 @@ export class ClassroomPanel {
     this.hooks.stopFollowing();
     this.pointers.destroy();
     this.root.remove();
+    this.pill.remove();
     this.onClose();
   }
 
@@ -185,14 +248,22 @@ export class ClassroomPanel {
       const hands = el('ul', { className: 'classroom-hands' });
       const driver = el('p', { className: 'classroom-driver', hidden: true });
       this.host = await ClassroomHost.open(makePeer, {
-        onViewers: (n) => (count.textContent = `${n} watching`),
+        onViewers: (n) => {
+          count.textContent = `${n} watching`;
+          this.setGlance(`${n} watching`);
+        },
         onRaiseHand: (name, id) => {
+          if (this.root.hidden) {
+            this.glance.hands = [...this.glance.hands.filter((h) => h !== name), name];
+            this.renderPill();
+          }
           const give = el('button', { type: 'button', className: 'text-btn' }, 'Give control');
           give.addEventListener('click', () => this.host?.giveControl(id));
           const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           hands.prepend(el('li', {}, el('span', {}, `✋ ${name} · ${time}`), give));
           while (hands.children.length > 5) hands.lastElementChild?.remove();
-          this.hooks.notice(`${name} raised a hand`);
+          // With the panel hidden, the bar already shows the hand.
+          if (!this.root.hidden) this.hooks.notice(`${name} raised a hand`);
         },
         onControl: (name) => {
           driver.hidden = name === null;
@@ -210,6 +281,8 @@ export class ClassroomPanel {
         onPointer: (id, name, x, y) => this.pointers.show(id, name, x, y),
         onLeave: (id) => this.pointers.remove(id),
       });
+      this.glance.code = this.host.code;
+      this.glance.status = '0 watching';
       const link = `${location.origin}${location.pathname}?join=${this.host.code}`;
       const copy = el('button', { type: 'button', className: 'text-btn' }, 'Copy link');
       copy.addEventListener('click', async () => {
@@ -227,7 +300,17 @@ export class ClassroomPanel {
       });
       qr.innerHTML = renderSVG(link, { border: 1, whiteColor: '#ffffff', blackColor: '#060914' });
       this.root.replaceChildren(
-        el('header', {}, el('h2', {}, 'Your class'), this.closeButton('End class')),
+        el(
+          'header',
+          {},
+          el('h2', {}, 'Your class'),
+          el(
+            'span',
+            { className: 'header-actions' },
+            this.closeButton('End class'),
+            this.hideButton(),
+          ),
+        ),
         el(
           'div',
           { className: 'classroom-share' },
@@ -262,8 +345,15 @@ export class ClassroomPanel {
       hand.textContent = 'Hand raised';
       setTimeout(() => (hand.textContent = '✋ Raise hand'), 3000);
     });
+    this.glance.code = code;
+    this.glance.status = STATUS.connecting;
     this.root.replaceChildren(
-      el('header', {}, el('h2', {}, formatCode(code)), this.closeButton('Leave')),
+      el(
+        'header',
+        {},
+        el('h2', {}, formatCode(code)),
+        el('span', { className: 'header-actions' }, this.closeButton('Leave'), this.hideButton()),
+      ),
       status,
       el('p', { className: 'classroom-row' }, hand),
     );
@@ -273,6 +363,7 @@ export class ClassroomPanel {
         onState: (s) => this.hooks.follow(s),
         onControl: (granted) => {
           status.classList.toggle('driving', granted);
+          this.setGlance(granted ? 'You are driving' : STATUS.connected);
           if (granted) {
             this.hooks.stopFollowing();
             status.textContent = 'You are driving: everyone sees your view';
@@ -287,6 +378,7 @@ export class ClassroomPanel {
           status.textContent =
             s === 'connected' ? `${STATUS.connected} · ${viewers} watching` : STATUS[s];
           status.dataset.status = s;
+          this.setGlance(status.textContent);
           hand.disabled = s !== 'connected';
           if (s === 'ended') this.hooks.stopFollowing();
         },

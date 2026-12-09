@@ -10,6 +10,8 @@ test.skip(
 );
 
 test('a student follows the teacher’s view live', async ({ browser }) => {
+  // Many steps over the real network: allow more than the default 45 s.
+  test.setTimeout(120_000);
   const teacher = await (await browser.newContext()).newPage();
   const student = await (await browser.newContext()).newPage();
 
@@ -43,8 +45,19 @@ test('a student follows the teacher’s view live', async ({ browser }) => {
   await student.mouse.move(320, 310);
   await expect(teacher.locator('.pointer', { hasText: 'Student' })).toBeVisible();
 
-  // A raised hand reaches the teacher, who hands over control.
+  // The teacher hides the panel; the class goes on in a small bar.
+  await teacher.getByRole('button', { name: /Hide this panel/ }).click();
+  await expect(teacher.locator('.classroom')).toBeHidden();
+  await expect(teacher.locator('.classroom-pill')).toContainText('1 watching');
+
+  // A raised hand shows on the bar; tapping it brings the panel back.
   await student.getByRole('button', { name: /Raise hand/ }).click();
+  await expect(teacher.locator('.classroom-pill')).toContainText('✋ Student');
+  await teacher.getByRole('button', { name: 'Open the class panel' }).click();
+  await expect(teacher.locator('.classroom')).toBeVisible();
+  await expect(teacher.locator('.classroom-pill')).toBeHidden();
+
+  // The hand is listed in the panel, where the teacher can hand over control.
   await expect(teacher.locator('.classroom-hands')).toContainText('Student');
   await teacher.getByRole('button', { name: 'Give control' }).click();
   await expect(student.locator('.classroom-status')).toContainText('You are driving');
@@ -61,7 +74,8 @@ test('a student follows the teacher’s view live', async ({ browser }) => {
   await teacher.keyboard.press('1');
   await expect(student.locator('#title')).toHaveText(/Solar/, { timeout: 10_000 });
 
-  // Ending the class tells the student.
-  await teacher.getByRole('button', { name: 'End class' }).click();
+  // Ending the class from the bar tells the student.
+  await teacher.getByRole('button', { name: /Hide this panel/ }).click();
+  await teacher.locator('.classroom-pill').getByRole('button', { name: 'End class' }).click();
   await expect(student.locator('.classroom-status')).toHaveText('The class has ended');
 });

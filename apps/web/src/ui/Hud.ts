@@ -281,9 +281,8 @@ export class Hud {
 
   showPart(part: Part | null, cameraOn: boolean): void {
     this.info.replaceChildren();
+    // On phones the sheet stays as it is: closed, it just names the part; open it to read more.
     this.sheetTitle.textContent = part ? part.name : 'About this model';
-    // Picking a part opens the sheet to read about it; letting go closes it again.
-    this.setSheetOpen(part !== null);
     if (!part) {
       const p = document.createElement('p');
       p.className = 'muted';

@@ -410,7 +410,7 @@ const openClassroom = async (): Promise<ClassroomPanel> => {
   );
   return classroom;
 };
-$('classroom').addEventListener('click', () => void openClassroom());
+$('classroom').addEventListener('click', () => void openClassroom().then((c) => c.show()));
 // A shared link: ?join=CODE opens the class straight away.
 const joinCode = params.get('join');
 if (joinCode) {

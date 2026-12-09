@@ -31,7 +31,7 @@ test('fits the screen and offers touch wording', async ({ page }) => {
     await expect(page.locator(id)).toBeVisible();
 });
 
-test('keeps details in a sheet that opens on tap and when a part is chosen', async ({ page }) => {
+test('keeps details in a sheet that opens only when asked', async ({ page }) => {
   await page.goto('./?mode=mouse');
   const sheet = page.locator('#panel');
   const toggle = page.locator('#sheet-toggle');
@@ -45,9 +45,14 @@ test('keeps details in a sheet that opens on tap and when a part is chosen', asy
   await toggle.click();
   await expect(page.locator('.tour-btn')).toBeHidden();
 
+  // Choosing a part names it on the closed sheet; its details wait for a tap.
+  // (Time paused first, so the planet holds still to be tapped.)
+  await page.getByRole('button', { name: 'Pause' }).click();
   await page.locator('.label', { hasText: 'Jupiter' }).click();
   await expect(page.locator('#sheet-title')).toHaveText('Jupiter');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.info .stats')).toBeHidden();
+  await toggle.click();
   await expect(page.locator('.info .stats')).toBeVisible();
 });
 
