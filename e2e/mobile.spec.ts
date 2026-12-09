@@ -41,9 +41,9 @@ test('keeps details in a sheet that opens only when asked', async ({ page }) => 
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('.tour-btn')).toBeVisible();
+  await expect(page.locator('.info')).toBeVisible();
   await toggle.click();
-  await expect(page.locator('.tour-btn')).toBeHidden();
+  await expect(page.locator('.info')).toBeHidden();
 
   // Choosing a part names it on the closed sheet; its details wait for a tap.
   // (Time paused first, so the planet holds still to be tapped.)

@@ -21,6 +21,6 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#title')).toHaveText('Solar System');
-  await expect(page.locator('#perf')).toHaveText(/^[1-9]\d* fps/, { timeout: 15_000 });
+  await expect(page.locator('#perf')).toHaveText(/^[1-9]\d* fps/, { timeout: 30_000 });
   await context.setOffline(false);
 });

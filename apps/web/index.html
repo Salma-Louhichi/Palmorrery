@@ -55,6 +55,29 @@
       <h1 id="title">Solar System</h1>
       <p class="subtitle" id="subtitle"></p>
       <nav class="model-tabs" id="model-tabs" aria-label="Models"></nav>
+      <!-- Quick actions, out of the readout panel so it stays small. -->
+      <div class="quick-actions">
+        <button class="tour-btn" id="tour" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" /></svg>
+          <span id="tour-text">Guided tour</span>
+          <kbd>T</kbd>
+        </button>
+        <button
+          class="classroom-btn"
+          id="classroom"
+          type="button"
+          title="Share this view live with a class"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="5" cy="6" r="2" />
+            <circle cx="11" cy="6" r="2" />
+            <path
+              d="M1.5 13c.6-2.2 2-3.3 3.5-3.3S7.9 10.8 8.5 13M7.5 13c.6-2.2 2-3.3 3.5-3.3s2.9 1.1 3.5 3.3"
+            />
+          </svg>
+          <span>Classroom</span>
+        </button>
+      </div>
     </header>
 
     <!-- Right: live readout of the hand and the selected part. -->
@@ -71,40 +94,34 @@
         <span class="sheet-title" id="sheet-title">About this model</span>
         <span class="sheet-chevron" aria-hidden="true"></span>
       </button>
-      <div class="gesture-line">
-        <span class="overline">Gesture</span>
-        <strong class="gesture-name" id="gesture">None</strong>
-      </div>
+      <!-- One slim row: the gesture, how open the hand is, how far apart the model is. -->
+      <div class="status-row">
+        <div class="gesture-line">
+          <span class="overline">Gesture</span>
+          <strong class="gesture-name" id="gesture">None</strong>
+        </div>
 
-      <div class="dials">
-        <figure class="dial" id="openness-dial" style="--v: 0">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle class="track" cx="32" cy="32" r="27" />
-            <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
-          </svg>
-          <span class="dial-value" id="openness-value">0</span>
-          <figcaption>Hand open</figcaption>
-        </figure>
-        <figure class="dial" id="explode-dial" style="--v: 0">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle class="track" cx="32" cy="32" r="27" />
-            <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
-          </svg>
-          <span class="dial-value" id="explode-value">0</span>
-          <figcaption>Exploded</figcaption>
-        </figure>
+        <div class="dials">
+          <figure class="dial" id="openness-dial" style="--v: 0">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="track" cx="32" cy="32" r="27" />
+              <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
+            </svg>
+            <span class="dial-value" id="openness-value">0</span>
+            <figcaption>Hand open</figcaption>
+          </figure>
+          <figure class="dial" id="explode-dial" style="--v: 0">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="track" cx="32" cy="32" r="27" />
+              <circle class="arc" cx="32" cy="32" r="27" pathLength="100" />
+            </svg>
+            <span class="dial-value" id="explode-value">0</span>
+            <figcaption>Exploded</figcaption>
+          </figure>
+        </div>
       </div>
 
       <section class="info" id="info" aria-live="polite"></section>
-
-      <button class="tour-btn" id="tour" type="button">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" /></svg>
-        <span id="tour-text">Guided tour</span>
-        <kbd>T</kbd>
-      </button>
-      <button class="text-btn classroom-btn" id="classroom" type="button">
-        Classroom: share this view live
-      </button>
 
       <details class="help" open>
         <summary>Gestures</summary>

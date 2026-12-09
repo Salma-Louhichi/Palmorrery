@@ -35,6 +35,9 @@ test('the main view, with every panel open', async ({ page }) => {
 test('the trainer and the classroom panels', async ({ page }) => {
   await page.goto('./?mode=mouse&train');
   await expect(page.locator('.trainer')).toBeVisible();
+  expect(summary(await scan(page))).toEqual([]);
+  // The trainer covers the header; close it to reach the Classroom button.
+  await page.locator('.trainer header').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: /Classroom/ }).click();
   await expect(page.locator('.classroom')).toBeVisible();
   expect(summary(await scan(page))).toEqual([]);
