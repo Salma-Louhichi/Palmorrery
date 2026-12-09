@@ -10,7 +10,7 @@ A 3D orrery that you control with hand gestures through your webcam. Everything 
 ![Palmorrery: opening a hand spreads the solar system apart](docs/demo.gif)
 -->
 
-> Status: gestures, real NASA orbits, the Moon and eclipses, replay testing, Web Worker tracking, gestures you teach it yourself, and browser tests on every deploy are done. Next in [PLAN.md](PLAN.md): multiplayer classroom mode.
+> Status: gestures, real NASA orbits, the Moon and eclipses, replay testing, Web Worker tracking, gestures you teach it yourself, and browser tests on every deploy are done. Classroom mode is live too. What's left is in [PLAN.md](PLAN.md).
 
 Your webcam feed sits behind the scene and your hand skeleton is drawn on top of it, so you can see exactly where your fingers are. There are four models to explore, each made of tens of thousands of particles:
 
@@ -58,6 +58,16 @@ Pick one and save. Saved gestures fire their action after being held for 0.4 s, 
 
 Each hand becomes 78 numbers that ignore position, size and rotation: every landmark in the hand's own frame, finger extension, fingertip spacing, and which way the hand points on screen (so thumbs-up and thumbs-down differ). Tested on the four real sessions (trained on three, tested on the fourth), the learned models match the hand-tuned rules: **k-NN 92.6 %, neural network 92.4 %, rules 92.3 %** ([benchmarks](docs/benchmarks.md#learned-gestures)).
 
+### Classroom mode
+
+**Classroom** (in the panel) → **Start a class** gives a code like `ORB-7K2-QXM` and a link. Students open the link, or type the code, and their screen follows the teacher's live: model, explode, rotation, camera, selection and date. Students can raise a hand, which shows up on the teacher's screen.
+
+- **Only the view travels, never video.** Each update is a JSON message of about 200 bytes, sent 15 times a second. Viewers ease towards it, so motion looks smooth at 60 fps.
+- **Browser to browser.** The view goes over WebRTC data channels. The free [PeerJS](https://peerjs.com) server only introduces the browsers, and there is no server of our own to run.
+- **Checked on arrival.** Every message is validated against Zod schemas in [`packages/protocol`](packages/protocol/src/index.ts): versioned, size-limited, with finite numbers and bounded ranges. Late messages are dropped by sequence number. The host rate-limits raised hands and caps a class at 60.
+- **It recovers.** A viewer whose connection drops reconnects with exponential backoff (1, 2, 4, 8, then 15 s) and picks the view up again. If the teacher's page reloads, viewers wait and rejoin. When the class ends, viewers are told.
+- **Tested.** Host and viewer logic is unit-tested over an in-memory network: joining, flooding, late messages, reconnecting, a full room. In CI, a Playwright test runs a teacher and a student in two browsers through the real PeerJS server.
+
 ### Mouse, trackpad and touch (like a map)
 
 | Input                                    | Action                                   |
@@ -93,9 +103,24 @@ Each gesture in the panel is acted out by a small animated gold hand. The hand i
 ## How it works
 
 ```
-Webcam ─► MediaPipe HandLandmarker ─► @palmorrery/gesture-engine ─► GestureController ─► Three.js Stage
-          21 landmarks per hand        features → classifier →       gestures → intents     4 particle models
-          (WASM + WebGL, on device)    debounce → One Euro filter
+┌──────────────────────────────────── Browser ─────────────────────────────────────┐
+│                                                                                  │
+│  Webcam ──ImageBitmap──► Web Worker: MediaPipe HandLandmarker (WASM + GPU)       │
+│                                │ 21 landmarks per hand                           │
+│                                ▼                                                 │
+│               @palmorrery/gesture-engine  (pure TS, no DOM)                      │
+│        features → rules → debounce → One Euro filter      k-NN ◄── your gestures │
+│                                │ gestures                  (or TF.js MLP, lazy)  │
+│                                ▼                                                 │
+│        GestureController ── intents ──►  Three.js Stage ◄── mouse, keys, touch   │
+│        (explode, rotate, zoom, pull,       4 particle models                     │
+│         time scrub)                         ▲                                    │
+│                                             │ positions for the date             │
+│                               @palmorrery/orbital (JPL elements, Moon, eclipses) │
+│                                                                                  │
+│  Classroom ◄── @palmorrery/protocol (Zod) ──► WebRTC data channel ──► students   │
+└──────────────────────────────────────────────────────────────────────────────────┘
+        /api/geo (Netlify Edge): country code only, for caption language
 ```
 
 - **`packages/gesture-engine`**: pure TypeScript with no DOM or WebGL dependencies. It turns raw landmarks into stable gestures:
@@ -156,6 +181,7 @@ That is at worst about 0.17° on the sky, on the same order as the errors JPL pu
 - **k-NN first, a neural network second, measured on the same held-out data.** k-NN needs no training step, so the panel is useful the moment the last sample is recorded; the network is there to compare, and it wins only when there are many gestures or many samples. Neither beats the other by more than a point on real sessions.
 - **The test set is the end of each recording, not random frames.** Neighbouring frames are near-copies, so a random split puts the same pose in both sets and reports a flattering accuracy.
 - **The small network runs on the CPU, not WebGL.** With about 7,500 weights, a WebGL prediction is mostly spent uploading the input and reading the answer back: 8.5 ms a frame, against 0.1 ms in plain JavaScript.
+- **WebRTC for the classroom, not a WebSocket server.** A server would relay every update and need an account, hosting and upkeep. Peer-to-peer data channels send the view straight between browsers. The cost: a public signalling server with no uptime promise, and a teacher's upload that grows with the class (about 3 KB/s per student, fine for a classroom). Past that, a Cloudflare Durable Object relay is the next step.
 - **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The one server call, `/api/geo`, returns a country code and nothing else.
 - **Every deploy is tested where it runs.** The build stamps its commit into `/version.json`. After CI passes, a workflow waits until the live site serves that commit and runs the browser tests against it.
 
@@ -180,7 +206,7 @@ The camera only works on `localhost` or over HTTPS.
 
 ## Tech
 
-TypeScript · Three.js · MediaPipe Tasks Vision · TensorFlow.js · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
+TypeScript · Three.js · MediaPipe Tasks Vision · TensorFlow.js · WebRTC (PeerJS) · Zod · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
 
 ## License
 

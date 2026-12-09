@@ -87,6 +87,8 @@ export class Stage {
   reducedMotion = false;
   /** A part to fly the camera to once this frame's positions are known. */
   private pendingFocus: { id: string; distance: number } | null = null;
+  /** Classroom viewer: the host's camera, eased towards every frame. */
+  private following: { camera: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private readonly views = new ViewMemory(safeStorage());
   private lastViewSave = 0;
 
@@ -211,6 +213,52 @@ export class Stage {
   rotateBy(dYaw: number, dTilt: number): void {
     this.yawTarget += dYaw;
     this.tiltTarget = THREE.MathUtils.clamp(this.tiltTarget + dTilt, -MAX_TILT, MAX_TILT);
+  }
+
+  /** What another screen needs to show the same view (classroom host). */
+  shareView(): {
+    model: number;
+    explode: number;
+    yaw: number;
+    tilt: number;
+    camera: [number, number, number];
+    target: [number, number, number];
+    selected: string | null;
+  } {
+    const c = this.camera.position;
+    const t = this.controls.target;
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      model: this.index,
+      explode: r(this.explodeTarget),
+      yaw: r(this.yawTarget),
+      tilt: r(this.tiltTarget),
+      camera: [r(c.x), r(c.y), r(c.z)],
+      target: [r(t.x), r(t.y), r(t.z)],
+      selected: this.selectedId,
+    };
+  }
+
+  /**
+   * Shows the host's view (classroom viewer). Explode, rotation and camera ease towards it
+   * each frame, so a 15 Hz stream looks smooth at 60 fps.
+   */
+  followView(v: ReturnType<Stage['shareView']>): void {
+    this.setModel(v.model);
+    this.explodeTarget = THREE.MathUtils.clamp(v.explode, 0, 1);
+    this.yawTarget = v.yaw;
+    this.tiltTarget = THREE.MathUtils.clamp(v.tilt, -MAX_TILT, MAX_TILT);
+    this.following ??= { camera: new THREE.Vector3(), target: new THREE.Vector3() };
+    this.following.camera.fromArray(v.camera);
+    this.following.target.fromArray(v.target);
+    this.camTween = null;
+    if (v.selected !== this.selectedId && (v.selected === null || this.part(v.selected))) {
+      this.select(v.selected);
+    }
+  }
+
+  stopFollowing(): void {
+    this.following = null;
   }
 
   /** Particles in the scene right now (stars plus the model on screen). */
@@ -449,6 +497,11 @@ export class Stage {
       this.camera.position.lerpVectors(tw.from, tw.to, k);
       this.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
       if (tw.t >= 1) this.camTween = null;
+    }
+    if (this.following) {
+      const k = this.reducedMotion ? 1 : 1 - Math.exp(-10 * dt);
+      this.camera.position.lerp(this.following.camera, k);
+      this.controls.target.lerp(this.following.target, k);
     }
     this.controls.update();
     this.camera.updateMatrixWorld();

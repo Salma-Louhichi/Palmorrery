@@ -1389,3 +1389,112 @@ button {
   justify-self: start;
   padding: 6px 14px;
 }
+
+/* ---- Classroom ---- */
+
+.classroom-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.classroom {
+  position: fixed;
+  top: var(--edge);
+  left: 50%;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 2 * var(--edge)));
+  padding: 16px 18px;
+  transform: translateX(-50%);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  font-size: 12.5px;
+}
+
+.classroom header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.classroom h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.classroom p {
+  margin: 0;
+}
+
+.classroom .muted {
+  color: var(--muted);
+}
+
+.classroom .primary {
+  justify-self: start;
+  padding: 6px 14px;
+}
+
+.classroom input {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+}
+
+.classroom-join {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  gap: 6px;
+}
+
+.classroom-code {
+  font-family: var(--serif);
+  font-size: 30px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.classroom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.classroom-status {
+  color: var(--accent);
+}
+
+.classroom-status[data-status='reconnecting'],
+.classroom-status[data-status='waiting'] {
+  color: var(--gold);
+}
+
+.classroom-status[data-status='ended'] {
+  color: var(--muted);
+}
+
+.classroom-error {
+  color: var(--gold);
+}
+
+.classroom-error:empty {
+  display: none;
+}
+
+.classroom-hands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gold);
+}

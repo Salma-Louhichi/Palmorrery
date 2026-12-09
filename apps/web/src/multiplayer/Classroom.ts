@@ -1,0 +1,273 @@
+import {
+  hostPeerId,
+  parseMessage,
+  PROTOCOL_VERSION,
+  RateLimiter,
+  roomCode,
+  type Message,
+  type SharedView,
+  type StateMessage,
+} from '@palmorrery/protocol';
+
+/**
+ * Classroom mode over WebRTC. The teacher's browser registers a room id with a PeerJS
+ * signalling server, which only introduces browsers; after that, the view travels directly
+ * between them on a data channel. Nothing else goes through any server.
+ */
+
+/** The parts of a PeerJS data connection used here (so tests can pass fakes). */
+export interface Conn {
+  readonly peer: string;
+  readonly open: boolean;
+  send(data: unknown): void;
+  close(): void;
+  on(event: 'open' | 'close', cb: () => void): void;
+  on(event: 'data', cb: (data: unknown) => void): void;
+  on(event: 'error', cb: (err: unknown) => void): void;
+}
+
+/** The parts of a PeerJS peer used here. */
+export interface PeerLike {
+  readonly disconnected: boolean;
+  readonly destroyed: boolean;
+  connect(id: string, options?: { reliable?: boolean }): Conn;
+  reconnect(): void;
+  destroy(): void;
+  on(event: 'open', cb: (id: string) => void): void;
+  on(event: 'connection', cb: (conn: Conn) => void): void;
+  on(event: 'disconnected' | 'close', cb: () => void): void;
+  on(event: 'error', cb: (err: { type?: string }) => void): void;
+}
+
+export type PeerFactory = (id?: string) => PeerLike;
+
+/** PeerJS, loaded only when a class starts or is joined. */
+export async function loadPeerJs(): Promise<PeerFactory> {
+  const { Peer } = await import('peerjs');
+  const debug = new URLSearchParams(location.search).has('peerdebug') ? 3 : 0;
+  return (id?: string) =>
+    (id ? new Peer(id, { debug }) : new Peer({ debug })) as unknown as PeerLike;
+}
+
+const MAX_VIEWERS = 60;
+const HELLO_TIMEOUT_MS = 5000;
+
+const waitOpen = (peer: PeerLike) =>
+  new Promise<void>((resolve, reject) => {
+    peer.on('open', () => resolve());
+    peer.on('error', (err) => reject(Object.assign(new Error(err.type ?? 'peer-error'), err)));
+  });
+
+export interface HostEvents {
+  onViewers(count: number): void;
+  onRaiseHand(name: string): void;
+}
+
+export class ClassroomHost {
+  private readonly viewers = new Map<Conn, string>();
+  private seq = 0;
+  private readonly hands = new RateLimiter(3, 30_000);
+
+  private constructor(
+    readonly code: string,
+    private readonly peer: PeerLike,
+    private readonly events: HostEvents,
+  ) {
+    peer.on('connection', (conn) => this.accept(conn));
+    // Lost the signalling server (not the viewers): get the room id back.
+    peer.on('disconnected', () => {
+      if (!peer.destroyed) peer.reconnect();
+    });
+  }
+
+  /** Opens a room under a fresh code; tries again if the code is taken. */
+  static async open(
+    makePeer: PeerFactory,
+    events: HostEvents,
+    rand: () => number = Math.random,
+  ): Promise<ClassroomHost> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = roomCode(rand);
+      const peer = makePeer(hostPeerId(code));
+      try {
+        await waitOpen(peer);
+        return new ClassroomHost(code, peer, events);
+      } catch (err) {
+        peer.destroy();
+        if ((err as { type?: string }).type !== 'unavailable-id') throw err;
+      }
+    }
+    throw new Error('Could not find a free room code');
+  }
+
+  get viewerCount(): number {
+    return this.viewers.size;
+  }
+
+  private accept(conn: Conn): void {
+    const timer = setTimeout(() => {
+      if (!this.viewers.has(conn)) conn.close();
+    }, HELLO_TIMEOUT_MS);
+    conn.on('data', (data) => {
+      const msg = parseMessage(data);
+      if (!msg) return;
+      if (msg.type === 'hello' && !this.viewers.has(conn)) {
+        clearTimeout(timer);
+        if (this.viewers.size >= MAX_VIEWERS) {
+          conn.send({ type: 'bye', reason: 'full' } satisfies Message);
+          setTimeout(() => conn.close(), 200);
+          return;
+        }
+        this.viewers.set(conn, msg.name);
+        conn.send({
+          type: 'welcome',
+          v: PROTOCOL_VERSION,
+          viewers: this.viewers.size,
+        } satisfies Message);
+        this.presence();
+      } else if (msg.type === 'raise-hand' && this.viewers.has(conn)) {
+        if (this.hands.allow(conn.peer, Date.now())) this.events.onRaiseHand(msg.name);
+      }
+    });
+    conn.on('close', () => {
+      clearTimeout(timer);
+      this.hands.forget(conn.peer);
+      if (this.viewers.delete(conn)) this.presence();
+    });
+    conn.on('error', () => conn.close());
+  }
+
+  private presence(): void {
+    this.events.onViewers(this.viewers.size);
+    this.send({ type: 'presence', viewers: this.viewers.size });
+  }
+
+  private send(msg: Message): void {
+    for (const conn of this.viewers.keys()) if (conn.open) conn.send(msg);
+  }
+
+  /** Sends the current view to every viewer. */
+  broadcast(view: SharedView): void {
+    if (this.viewers.size === 0) return;
+    this.send({ type: 'state', seq: ++this.seq, ...view } satisfies StateMessage);
+  }
+
+  close(): void {
+    this.send({ type: 'bye', reason: 'ended' });
+    const peer = this.peer;
+    setTimeout(() => peer.destroy(), 300);
+  }
+}
+
+export type ViewerStatus = 'connecting' | 'connected' | 'waiting' | 'reconnecting' | 'ended';
+
+export interface ViewerEvents {
+  onState(state: StateMessage): void;
+  onStatus(status: ViewerStatus, viewers: number): void;
+}
+
+/** Delay before reconnect attempt `n` (0-based): 1, 2, 4, 8 then 15 s, with a little jitter. */
+export const backoffMs = (n: number, rand: () => number = Math.random): number =>
+  Math.min(15_000, 1000 * 2 ** n) * (0.85 + 0.3 * rand());
+
+export class ClassroomViewer {
+  private conn: Conn | null = null;
+  private lastSeq = -1;
+  private attempts = 0;
+  private viewers = 0;
+  private ended = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  private constructor(
+    readonly code: string,
+    private readonly name: string,
+    private readonly peer: PeerLike,
+    private readonly events: ViewerEvents,
+  ) {
+    peer.on('error', (err) => {
+      // The room isn't there (yet, or any more): keep trying, the teacher may be reloading.
+      if (err.type === 'peer-unavailable') this.retry('waiting');
+    });
+    peer.on('disconnected', () => {
+      if (!peer.destroyed && !this.ended) peer.reconnect();
+    });
+  }
+
+  static async join(
+    makePeer: PeerFactory,
+    code: string,
+    name: string,
+    events: ViewerEvents,
+  ): Promise<ClassroomViewer> {
+    const peer = makePeer();
+    events.onStatus('connecting', 0);
+    await waitOpen(peer);
+    const viewer = new ClassroomViewer(code, name, peer, events);
+    viewer.connect();
+    return viewer;
+  }
+
+  private connect(): void {
+    if (this.ended) return;
+    const conn = this.peer.connect(hostPeerId(this.code), { reliable: true });
+    this.conn = conn;
+    conn.on('open', () =>
+      conn.send({ type: 'hello', v: PROTOCOL_VERSION, name: this.name } satisfies Message),
+    );
+    conn.on('data', (data) => this.receive(parseMessage(data)));
+    conn.on('close', () => {
+      if (this.conn === conn) this.retry('reconnecting');
+    });
+    conn.on('error', () => conn.close());
+  }
+
+  private receive(msg: Message | null): void {
+    if (!msg) return;
+    switch (msg.type) {
+      case 'welcome':
+        this.attempts = 0;
+        this.lastSeq = -1;
+        this.viewers = msg.viewers;
+        this.events.onStatus('connected', this.viewers);
+        break;
+      case 'presence':
+        this.viewers = msg.viewers;
+        this.events.onStatus('connected', this.viewers);
+        break;
+      case 'state':
+        // Late or repeated messages would make the view jump back.
+        if (msg.seq <= this.lastSeq) return;
+        this.lastSeq = msg.seq;
+        this.events.onState(msg);
+        break;
+      case 'bye':
+        this.ended = true;
+        this.conn?.close();
+        this.events.onStatus('ended', 0);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private retry(status: 'waiting' | 'reconnecting'): void {
+    if (this.ended || this.timer) return;
+    this.conn = null;
+    this.events.onStatus(status, 0);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.connect();
+    }, backoffMs(this.attempts++));
+  }
+
+  raiseHand(): void {
+    if (this.conn?.open) this.conn.send({ type: 'raise-hand', name: this.name } satisfies Message);
+  }
+
+  leave(): void {
+    this.ended = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.conn?.close();
+    this.peer.destroy();
+  }
+}

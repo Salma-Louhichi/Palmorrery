@@ -232,14 +232,14 @@ palmorrery/
 
 **Goal:** a teacher's hand drives everyone's sky in real time.
 
-- [ ] `packages/protocol`: Zod schemas for `join`, `state`, `presence`, `control-request`, `ping` with versioning
-- [ ] `apps/server`: Cloudflare Worker + **Durable Object per room** (WebSocket hibernation API, free plan)
-- [ ] Rooms with short codes (`ORB-7K2`), a share link and a QR code
-- [ ] Roles: host (controls) and viewers (follow); "raise hand" to request control
-- [ ] Sync: host sends compact state (explode, rotation, zoom, selection, sim time) at 15–20 Hz; viewers interpolate for smoothness
-- [ ] Presence: viewer count and cursors/hands as small avatars
-- [ ] Reliability: reconnect with exponential backoff and state resync on rejoin; server-side rate limiting and message size limits
-- [ ] Tests: protocol unit tests; Worker tests with `vitest-pool-workers` (Miniflare); a two-browser Playwright test
+- [x] `packages/protocol`: Zod schemas for `hello`, `welcome`, `state`, `presence`, `raise-hand`, `bye`, versioned, with size limits (`control-request` and `ping` not yet)
+- [x] Transport: **WebRTC data channels via PeerJS** (no server of our own, no account). The free PeerJS server only introduces browsers. A Cloudflare Durable Object server stays an option for later.
+- [x] Rooms with short codes (`ORB-7K2-QXM`) and a share link (QR code: not yet)
+- [x] Roles: host (controls) and viewers (follow); "raise hand" (handing over control: not yet)
+- [x] Sync: host sends compact state (explode, rotation, zoom, selection, sim time) at 15 Hz; viewers interpolate for smoothness
+- [x] Presence: viewer count (cursors and hands as avatars: not yet)
+- [x] Reliability: reconnect with exponential backoff and state resync on rejoin; host-side rate limiting, message size limits and a viewer cap
+- [x] Tests: protocol unit tests; host and viewer over an in-memory network; a two-browser Playwright test through the real PeerJS server, in CI
 
 **DoD:** two devices on different networks stay in sync with p95 latency documented; the server never receives video.
 

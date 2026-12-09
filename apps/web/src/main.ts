@@ -30,6 +30,7 @@ import { CustomGestures } from './training/CustomGestures';
 import { loadTraining } from './training/store';
 import type { ActionId } from './training/Trainer';
 import type { TrainerPanel } from './training/TrainerPanel';
+import type { ClassroomPanel } from './multiplayer/ClassroomPanel';
 import { RollingStats } from './perf/Stats';
 import { benchRow, perfLine, type BenchReport, type TrackingPerf } from './perf/report';
 
@@ -347,6 +348,45 @@ const openTrainer = async () => {
 $('teach').addEventListener('click', () => void openTrainer());
 if (params.has('train')) void openTrainer();
 
+// ---- Classroom: share the view with other screens -------------------------
+
+let classroom: ClassroomPanel | null = null;
+
+const openClassroom = async (): Promise<ClassroomPanel> => {
+  if (classroom) return classroom;
+  const { ClassroomPanel } = await import('./multiplayer/ClassroomPanel');
+  classroom ??= new ClassroomPanel(
+    {
+      view: () => ({
+        ...stage.shareView(),
+        simDays,
+        playing,
+        speed: Number(hud.speedInput.value),
+      }),
+      follow: (s) => {
+        intro.hidden = true;
+        stage.followView(s);
+        simDays = s.simDays;
+        if (s.playing !== playing) togglePlay();
+        hud.speedInput.value = String(s.speed);
+      },
+      stopFollowing: () => stage.stopFollowing(),
+      notice: (text) => hud.showNotice(text),
+    },
+    () => (classroom = null),
+  );
+  return classroom;
+};
+$('classroom').addEventListener('click', () => void openClassroom());
+// A shared link: ?join=CODE opens the class straight away.
+const joinCode = params.get('join');
+if (joinCode) {
+  void import('@palmorrery/protocol').then(async ({ normalizeCode }) => {
+    const code = normalizeCode(joinCode);
+    if (code) await (await openClassroom()).join(code, 'Student');
+  });
+}
+
 // ---- Mouse, touch and keyboard (map-style) --------------------------------
 
 hud.explodeInput.addEventListener('input', () => {
@@ -566,6 +606,7 @@ function frame(now: number): void {
     trainer?.update(null, now);
   }
   tour?.update(dt);
+  classroom?.update(now);
   if (scrubRate !== null) simDays += dt * scrubRate;
   else if (playing) simDays += dt * daysPerSecond();
   // The orbital elements are fitted to 1800–2050: stop at either end.
