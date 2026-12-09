@@ -351,6 +351,13 @@ if (params.has('train')) void openTrainer();
 // ---- Classroom: share the view with other screens -------------------------
 
 let classroom: ClassroomPanel | null = null;
+/** This screen's pointer for the classroom: the hand cursor when there is one, else the mouse. */
+let mousePointer: { x: number; y: number } | null = null;
+let handPointer: { x: number; y: number } | null = null;
+addEventListener('pointermove', (e) => {
+  mousePointer = { x: e.clientX / innerWidth, y: e.clientY / innerHeight };
+});
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 const openClassroom = async (): Promise<ClassroomPanel> => {
   if (classroom) return classroom;
@@ -372,6 +379,10 @@ const openClassroom = async (): Promise<ClassroomPanel> => {
       },
       stopFollowing: () => stage.stopFollowing(),
       notice: (text) => hud.showNotice(text),
+      pointer: () => {
+        const p = handPointer ?? mousePointer;
+        return p && { x: clamp01(p.x), y: clamp01(p.y) };
+      },
     },
     () => (classroom = null),
   );
@@ -597,6 +608,8 @@ function frame(now: number): void {
     }
     const cursor = controller.update(trainer?.capturing ? null : gestureState, dt, toScreen);
     hud.setCursor(cursor.mode, cursor.x, cursor.y);
+    handPointer =
+      cursor.mode === 'hidden' ? null : { x: cursor.x / innerWidth, y: cursor.y / innerHeight };
     hud.setGesture(gestureState?.primary?.gesture ?? 'none');
     hud.setOpenness(gestureState?.primary?.openness ?? 0);
   }

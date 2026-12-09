@@ -26,6 +26,7 @@
     "@tensorflow/tfjs-core": "^4.22.0",
     "@tensorflow/tfjs-layers": "^4.22.0",
     "peerjs": "^1.5.5",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "uqr": "^0.1.3"
   }
 }

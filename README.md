@@ -58,13 +58,16 @@ Each hand becomes 78 numbers that ignore position, size and rotation: every land
 
 ### Classroom mode
 
-**Classroom** (in the panel) → **Start a class** gives a code like `ORB-7K2-QXM` and a link. Students open the link, or type the code, and their screen follows the teacher's live: model, explode, rotation, camera, selection and date. Students can raise a hand, which shows up on the teacher's screen.
+**Classroom** (in the panel) → **Start a class** gives a code like `ORB-7K2-QXM`, a link and a QR code. Students scan it, open the link or type the code, and their screen follows the teacher's live: model, explode, rotation, camera, selection and date.
+
+- **Raise hand, then take the wheel.** A student's raised hand shows on the teacher's screen with **Give control**. That student's view then drives everyone's, the teacher's included, until the teacher presses **Take back** (or the student leaves).
+- **Pointers.** Students' pointers show on the teacher's screen with their names, and the teacher's pointer (mouse, or hand cursor with the camera on) shows on every student's screen. Each pointer fades after 3 s without moving.
 
 - **Only the view travels, never video.** Each update is a JSON message of about 200 bytes, sent 15 times a second. Viewers ease towards it, so motion looks smooth at 60 fps.
 - **Browser to browser.** The view goes over WebRTC data channels. The free [PeerJS](https://peerjs.com) server only introduces the browsers, and there is no server of our own to run.
-- **Checked on arrival.** Every message is validated against Zod schemas in [`packages/protocol`](packages/protocol/src/index.ts): versioned, size-limited, with finite numbers and bounded ranges. Late messages are dropped by sequence number. The host rate-limits raised hands and caps a class at 60.
+- **Checked on arrival.** Every message is validated against Zod schemas in [`packages/protocol`](packages/protocol/src/index.ts): versioned, size-limited, with finite numbers and bounded ranges. Late messages are dropped by sequence number. The host rate-limits raised hands and pointers, only accepts views from the student it gave control to, and caps a class at 60.
 - **It recovers.** A viewer whose connection drops reconnects with exponential backoff (1, 2, 4, 8, then 15 s) and picks the view up again. If the teacher's page reloads, viewers wait and rejoin. When the class ends, viewers are told.
-- **Tested.** Host and viewer logic is unit-tested over an in-memory network: joining, flooding, late messages, reconnecting, a full room. In CI, a Playwright test runs a teacher and a student in two browsers through the real PeerJS server.
+- **Tested.** Host and viewer logic is unit-tested over an in-memory network: joining, flooding, late messages, reconnecting, a full room, handing over and taking back control, and pointers. In CI, a Playwright test runs a teacher and a student in two browsers through the real PeerJS server: following, the QR code, pointers, and the student driving the teacher's screen.
 
 ### Mouse, trackpad and touch (like a map)
 

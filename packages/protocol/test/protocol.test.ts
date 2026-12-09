@@ -40,6 +40,8 @@ describe('parseMessage', () => {
     expect(parseMessage({ type: 'presence', viewers: 0 })?.type).toBe('presence');
     expect(parseMessage({ type: 'raise-hand', name: 'Ana' })?.type).toBe('raise-hand');
     expect(parseMessage({ type: 'bye', reason: 'ended' })?.type).toBe('bye');
+    expect(parseMessage({ type: 'control', granted: true })?.type).toBe('control');
+    expect(parseMessage({ type: 'pointer', x: 0.2, y: 1 })?.type).toBe('pointer');
   });
 
   it('keeps a state message under a few hundred bytes', () => {
@@ -58,6 +60,8 @@ describe('parseMessage', () => {
     ['a huge text', 'x'.repeat(MAX_MESSAGE_BYTES + 1)],
     ['a huge object', { ...state, selected: 'x'.repeat(5000) }],
     ['null', null],
+    ['a pointer off screen', { type: 'pointer', x: 1.5, y: 0 }],
+    ['control without a flag', { type: 'control' }],
   ])('rejects %s', (_, data) => {
     expect(parseMessage(data)).toBeNull();
   });

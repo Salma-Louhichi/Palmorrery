@@ -234,10 +234,10 @@ palmorrery/
 
 - [x] `packages/protocol`: Zod schemas for `hello`, `welcome`, `state`, `presence`, `raise-hand`, `bye`, versioned, with size limits (`control-request` and `ping` not yet)
 - [x] Transport: **WebRTC data channels via PeerJS** (no server of our own, no account). The free PeerJS server only introduces browsers. A Cloudflare Durable Object server stays an option for later.
-- [x] Rooms with short codes (`ORB-7K2-QXM`) and a share link (QR code: not yet)
-- [x] Roles: host (controls) and viewers (follow); "raise hand" (handing over control: not yet)
+- [x] Rooms with short codes (`ORB-7K2-QXM`), a share link and a QR code
+- [x] Roles: host (controls) and viewers (follow); "raise hand", then the host can give that student control and take it back
 - [x] Sync: host sends compact state (explode, rotation, zoom, selection, sim time) at 15 Hz; viewers interpolate for smoothness
-- [x] Presence: viewer count (cursors and hands as avatars: not yet)
+- [x] Presence: viewer count, and named pointers (students' on the teacher's screen, the teacher's on everyone's)
 - [x] Reliability: reconnect with exponential backoff and state resync on rejoin; host-side rate limiting, message size limits and a viewer cap
 - [x] Tests: protocol unit tests; host and viewer over an in-memory network; a two-browser Playwright test through the real PeerJS server, in CI
 

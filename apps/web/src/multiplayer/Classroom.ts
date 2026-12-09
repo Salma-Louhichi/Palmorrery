@@ -60,13 +60,25 @@ const waitOpen = (peer: PeerLike) =>
 
 export interface HostEvents {
   onViewers(count: number): void;
-  onRaiseHand(name: string): void;
+  /** `id` identifies the student, for giveControl. */
+  onRaiseHand(name: string, id: string): void;
+  /** The student driving now (null: the teacher). */
+  onControl?(name: string | null): void;
+  /** A view sent by the student who has control. */
+  onControlState?(state: StateMessage): void;
+  /** Where a student points. */
+  onPointer?(id: string, name: string, x: number, y: number): void;
+  /** A student left (their pointer can go). */
+  onLeave?(id: string): void;
 }
 
 export class ClassroomHost {
   private readonly viewers = new Map<Conn, string>();
   private seq = 0;
   private readonly hands = new RateLimiter(3, 30_000);
+  private readonly pointers = new RateLimiter(40, 1000);
+  private controller: Conn | null = null;
+  private controllerSeq = -1;
 
   private constructor(
     readonly code: string,
@@ -126,13 +138,32 @@ export class ClassroomHost {
         } satisfies Message);
         this.presence();
       } else if (msg.type === 'raise-hand' && this.viewers.has(conn)) {
-        if (this.hands.allow(conn.peer, Date.now())) this.events.onRaiseHand(msg.name);
+        if (this.hands.allow(conn.peer, Date.now())) {
+          this.events.onRaiseHand(this.viewers.get(conn) ?? msg.name, conn.peer);
+        }
+      } else if (msg.type === 'state' && conn === this.controller) {
+        // Only the student who was given control may drive, and never backwards.
+        if (msg.seq <= this.controllerSeq) return;
+        this.controllerSeq = msg.seq;
+        this.events.onControlState?.(msg);
+      } else if (msg.type === 'pointer' && this.viewers.has(conn)) {
+        if (this.pointers.allow(conn.peer, Date.now())) {
+          this.events.onPointer?.(conn.peer, this.viewers.get(conn) ?? '', msg.x, msg.y);
+        }
       }
     });
     conn.on('close', () => {
       clearTimeout(timer);
       this.hands.forget(conn.peer);
-      if (this.viewers.delete(conn)) this.presence();
+      this.pointers.forget(conn.peer);
+      if (conn === this.controller) {
+        this.controller = null;
+        this.events.onControl?.(null);
+      }
+      if (this.viewers.delete(conn)) {
+        this.events.onLeave?.(conn.peer);
+        this.presence();
+      }
     });
     conn.on('error', () => conn.close());
   }
@@ -146,10 +177,38 @@ export class ClassroomHost {
     for (const conn of this.viewers.keys()) if (conn.open) conn.send(msg);
   }
 
-  /** Sends the current view to every viewer. */
+  /** Sends the current view to every viewer (except a student who is driving it). */
   broadcast(view: SharedView): void {
     if (this.viewers.size === 0) return;
-    this.send({ type: 'state', seq: ++this.seq, ...view } satisfies StateMessage);
+    const msg: StateMessage = { type: 'state', seq: ++this.seq, ...view };
+    for (const conn of this.viewers.keys())
+      if (conn.open && conn !== this.controller) conn.send(msg);
+  }
+
+  /** Shows the teacher's pointer on every student's screen (x, y: 0–1 of the window). */
+  pointer(x: number, y: number): void {
+    this.send({ type: 'pointer', x, y, name: 'Teacher' });
+  }
+
+  /** Lets a student drive everyone's view; any other student loses control. */
+  giveControl(id: string): boolean {
+    const conn = [...this.viewers.keys()].find((c) => c.peer === id);
+    if (!conn) return false;
+    if (this.controller && this.controller !== conn) {
+      this.controller.send({ type: 'control', granted: false } satisfies Message);
+    }
+    this.controller = conn;
+    this.controllerSeq = -1;
+    conn.send({ type: 'control', granted: true } satisfies Message);
+    this.events.onControl?.(this.viewers.get(conn) ?? null);
+    return true;
+  }
+
+  /** The teacher drives again. */
+  takeControl(): void {
+    this.controller?.send({ type: 'control', granted: false } satisfies Message);
+    this.controller = null;
+    this.events.onControl?.(null);
   }
 
   close(): void {
@@ -164,6 +223,10 @@ export type ViewerStatus = 'connecting' | 'connected' | 'waiting' | 'reconnectin
 export interface ViewerEvents {
   onState(state: StateMessage): void;
   onStatus(status: ViewerStatus, viewers: number): void;
+  /** The teacher gave (true) or took back (false) control. */
+  onControl?(granted: boolean): void;
+  /** Where the teacher points. */
+  onPointer?(name: string, x: number, y: number): void;
 }
 
 /** Delay before reconnect attempt `n` (0-based): 1, 2, 4, 8 then 15 s, with a little jitter. */
@@ -177,6 +240,9 @@ export class ClassroomViewer {
   private viewers = 0;
   private ended = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private seq = 0;
+  /** True while the teacher has handed this student control. */
+  driving = false;
 
   private constructor(
     readonly code: string,
@@ -235,10 +301,17 @@ export class ClassroomViewer {
         this.events.onStatus('connected', this.viewers);
         break;
       case 'state':
-        // Late or repeated messages would make the view jump back.
-        if (msg.seq <= this.lastSeq) return;
+        // Late or repeated messages would make the view jump back; and a driver ignores them.
+        if (msg.seq <= this.lastSeq || this.driving) return;
         this.lastSeq = msg.seq;
         this.events.onState(msg);
+        break;
+      case 'control':
+        this.driving = msg.granted;
+        this.events.onControl?.(msg.granted);
+        break;
+      case 'pointer':
+        this.events.onPointer?.(msg.name ?? 'Teacher', msg.x, msg.y);
         break;
       case 'bye':
         this.ended = true;
@@ -253,11 +326,27 @@ export class ClassroomViewer {
   private retry(status: 'waiting' | 'reconnecting'): void {
     if (this.ended || this.timer) return;
     this.conn = null;
+    if (this.driving) {
+      this.driving = false;
+      this.events.onControl?.(false);
+    }
     this.events.onStatus(status, 0);
     this.timer = setTimeout(() => {
       this.timer = null;
       this.connect();
     }, backoffMs(this.attempts++));
+  }
+
+  /** While driving: sends this screen's view for the teacher to show everyone. */
+  sendState(view: SharedView): void {
+    if (this.driving && this.conn?.open) {
+      this.conn.send({ type: 'state', seq: ++this.seq, ...view } satisfies StateMessage);
+    }
+  }
+
+  /** Shows where this student points, on the teacher's screen. */
+  pointer(x: number, y: number): void {
+    if (this.conn?.open) this.conn.send({ type: 'pointer', x, y } satisfies Message);
   }
 
   raiseHand(): void {

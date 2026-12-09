@@ -24,7 +24,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "release:engine": "npm run build -w @palmorrery/gesture-engine && npm publish packages/gesture-engine/dist/package"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

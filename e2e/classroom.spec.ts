@@ -35,9 +35,31 @@ test('a student follows the teacher’s view live', async ({ browser }) => {
   await teacher.locator('#explode').fill('1');
   await expect(student.locator('#explode-value')).toHaveText('100', { timeout: 10_000 });
 
-  // A raised hand reaches the teacher.
+  // The class code comes with a QR code of the link.
+  await expect(teacher.locator('.classroom-qr svg')).toBeVisible();
+
+  // The student's pointer shows on the teacher's screen.
+  await student.mouse.move(300, 300);
+  await student.mouse.move(320, 310);
+  await expect(teacher.locator('.pointer', { hasText: 'Student' })).toBeVisible();
+
+  // A raised hand reaches the teacher, who hands over control.
   await student.getByRole('button', { name: /Raise hand/ }).click();
   await expect(teacher.locator('.classroom-hands')).toContainText('Student');
+  await teacher.getByRole('button', { name: 'Give control' }).click();
+  await expect(student.locator('.classroom-status')).toContainText('You are driving');
+  await expect(teacher.locator('.classroom-driver')).toContainText('Student is driving');
+
+  // Now the student drives: the teacher's screen follows the student's.
+  await student.keyboard.press('4');
+  await expect(student.locator('#title')).toHaveText(/Sun/);
+  await expect(teacher.locator('#title')).toHaveText(/Sun/, { timeout: 10_000 });
+
+  // The teacher takes it back.
+  await teacher.getByRole('button', { name: 'Take back' }).click();
+  await expect(student.locator('.classroom-status')).toContainText('Following the teacher');
+  await teacher.keyboard.press('1');
+  await expect(student.locator('#title')).toHaveText(/Solar/, { timeout: 10_000 });
 
   // Ending the class tells the student.
   await teacher.getByRole('button', { name: 'End class' }).click();

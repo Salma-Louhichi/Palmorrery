@@ -1498,3 +1498,81 @@ button {
   list-style: none;
   color: var(--gold);
 }
+
+.classroom-share {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.classroom-qr svg {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 3px;
+}
+
+.classroom-hands li,
+.classroom-driver {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.classroom-driver {
+  color: var(--accent);
+}
+
+.classroom-driver[hidden] {
+  display: none;
+}
+
+.classroom-status.driving {
+  color: var(--gold);
+}
+
+/* Other people's pointers in a class. */
+.pointers {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 7px 2px 14px;
+  border-radius: 10px;
+  background: rgba(8, 12, 26, 0.75);
+  color: var(--accent);
+  font-size: 11px;
+  white-space: nowrap;
+  transition:
+    transform 0.1s linear,
+    opacity 0.4s;
+}
+
+.pointer::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pointer.teacher {
+  color: var(--gold);
+}
+
+.pointer.idle {
+  opacity: 0;
+}

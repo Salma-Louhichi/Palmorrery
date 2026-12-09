@@ -55,6 +55,23 @@ export const PresenceMessage = z.object({
 /** Viewer → host: "I have a question". */
 export const RaiseHandMessage = z.object({ type: z.literal('raise-hand'), name });
 
+/**
+ * Host → viewer: you may now drive (send `state` messages the host shows to everyone),
+ * or you no longer may.
+ */
+export const ControlMessage = z.object({ type: z.literal('control'), granted: z.boolean() });
+
+/**
+ * A pointer on screen, as a fraction of the window (0–1). Viewer → host: where a student
+ * points (the host fills in the name it knows). Host → viewers: where the teacher points.
+ */
+export const PointerMessage = z.object({
+  type: z.literal('pointer'),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  name: z.string().max(32).optional(),
+});
+
 /** Host → viewer, when the class ends or the viewer is refused. */
 export const ByeMessage = z.object({
   type: z.literal('bye'),
@@ -67,6 +84,8 @@ export const Message = z.discriminatedUnion('type', [
   WelcomeMessage,
   PresenceMessage,
   RaiseHandMessage,
+  ControlMessage,
+  PointerMessage,
   ByeMessage,
 ]);
 

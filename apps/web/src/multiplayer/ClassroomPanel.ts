@@ -4,6 +4,7 @@ import {
   type SharedView,
   type StateMessage,
 } from '@palmorrery/protocol';
+import { renderSVG } from 'uqr';
 import { ClassroomHost, ClassroomViewer, loadPeerJs, type ViewerStatus } from './Classroom';
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -26,6 +27,47 @@ const STATUS: Record<ViewerStatus, string> = {
 
 /** Host updates per second: plenty for a smooth view once eased, and tiny on the wire. */
 const SEND_HZ = 15;
+/** Pointer updates per second, sent only when the pointer moves. */
+const POINTER_HZ = 10;
+/** A pointer that hasn't moved for this long fades away. */
+const POINTER_IDLE_MS = 3000;
+
+/** Other people's pointers, drawn over the scene with their names. */
+class PointerLayer {
+  private readonly root = el('div', { className: 'pointers' });
+  private readonly dots = new Map<string, { el: HTMLElement; at: number }>();
+
+  constructor() {
+    this.root.setAttribute('aria-hidden', 'true');
+    document.body.append(this.root);
+  }
+
+  show(id: string, name: string, x: number, y: number, teacher = false): void {
+    let dot = this.dots.get(id);
+    if (!dot) {
+      dot = { el: el('span', { className: teacher ? 'pointer teacher' : 'pointer' }, name), at: 0 };
+      this.dots.set(id, dot);
+      this.root.append(dot.el);
+    }
+    dot.at = performance.now();
+    dot.el.textContent = name;
+    dot.el.style.transform = `translate(${(x * innerWidth).toFixed(0)}px, ${(y * innerHeight).toFixed(0)}px)`;
+    dot.el.classList.remove('idle');
+  }
+
+  remove(id: string): void {
+    this.dots.get(id)?.el.remove();
+    this.dots.delete(id);
+  }
+
+  update(now: number): void {
+    for (const d of this.dots.values()) d.el.classList.toggle('idle', now - d.at > POINTER_IDLE_MS);
+  }
+
+  destroy(): void {
+    this.root.remove();
+  }
+}
 
 export interface ClassroomHooks {
   /** The view to share, read when sending. */
@@ -34,6 +76,8 @@ export interface ClassroomHooks {
   follow(state: StateMessage): void;
   stopFollowing(): void;
   notice(text: string): void;
+  /** Where this screen's pointer (mouse or hand cursor) is, as 0–1 of the window. */
+  pointer(): { x: number; y: number } | null;
 }
 
 /** "Classroom": start a class (share a code) or join one, and the status while in it. */
@@ -42,6 +86,9 @@ export class ClassroomPanel {
   private host: ClassroomHost | null = null;
   private viewer: ClassroomViewer | null = null;
   private lastSend = 0;
+  private lastPointer = 0;
+  private lastPointerAt = '';
+  private readonly pointers = new PointerLayer();
 
   constructor(
     private readonly hooks: ClassroomHooks,
@@ -55,11 +102,25 @@ export class ClassroomPanel {
     return this.viewer !== null;
   }
 
-  /** Called every frame: the host sends its view at SEND_HZ. */
+  /**
+   * Called every frame. The host (or the student it handed control to) sends the view at
+   * SEND_HZ; everyone sends their pointer when it moves.
+   */
   update(now: number): void {
-    if (!this.host || now - this.lastSend < 1000 / SEND_HZ) return;
-    this.lastSend = now;
-    this.host.broadcast(this.hooks.view());
+    this.pointers.update(now);
+    if (now - this.lastSend >= 1000 / SEND_HZ) {
+      this.lastSend = now;
+      if (this.host) this.host.broadcast(this.hooks.view());
+      else if (this.viewer?.driving) this.viewer.sendState(this.hooks.view());
+    }
+    if (now - this.lastPointer < 1000 / POINTER_HZ) return;
+    const p = this.hooks.pointer();
+    const key = p ? `${p.x.toFixed(3)},${p.y.toFixed(3)}` : '';
+    if (!p || key === this.lastPointerAt) return;
+    this.lastPointer = now;
+    this.lastPointerAt = key;
+    this.host?.pointer(p.x, p.y);
+    this.viewer?.pointer(p.x, p.y);
   }
 
   private close(): void {
@@ -68,6 +129,7 @@ export class ClassroomPanel {
     this.host = null;
     this.viewer = null;
     this.hooks.stopFollowing();
+    this.pointers.destroy();
     this.root.remove();
     this.onClose();
   }
@@ -121,19 +183,32 @@ export class ClassroomPanel {
       const makePeer = await loadPeerJs();
       const count = el('span', {}, '0 watching');
       const hands = el('ul', { className: 'classroom-hands' });
+      const driver = el('p', { className: 'classroom-driver', hidden: true });
       this.host = await ClassroomHost.open(makePeer, {
         onViewers: (n) => (count.textContent = `${n} watching`),
-        onRaiseHand: (name) => {
-          hands.prepend(
-            el(
-              'li',
-              {},
-              `✋ ${name} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
-            ),
-          );
+        onRaiseHand: (name, id) => {
+          const give = el('button', { type: 'button', className: 'text-btn' }, 'Give control');
+          give.addEventListener('click', () => this.host?.giveControl(id));
+          const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          hands.prepend(el('li', {}, el('span', {}, `✋ ${name} · ${time}`), give));
           while (hands.children.length > 5) hands.lastElementChild?.remove();
           this.hooks.notice(`${name} raised a hand`);
         },
+        onControl: (name) => {
+          driver.hidden = name === null;
+          if (name === null) {
+            this.hooks.stopFollowing();
+            return;
+          }
+          const back = el('button', { type: 'button', className: 'text-btn' }, 'Take back');
+          back.addEventListener('click', () => this.host?.takeControl());
+          driver.replaceChildren(el('span', {}, `${name} is driving everyone’s view`), back);
+          this.hooks.notice(`${name} is now driving the view`);
+        },
+        // The student's view is shown here, and this screen's view goes to everyone else.
+        onControlState: (s) => this.hooks.follow(s),
+        onPointer: (id, name, x, y) => this.pointers.show(id, name, x, y),
+        onLeave: (id) => this.pointers.remove(id),
       });
       const link = `${location.origin}${location.pathname}?join=${this.host.code}`;
       const copy = el('button', { type: 'button', className: 'text-btn' }, 'Copy link');
@@ -145,15 +220,31 @@ export class ClassroomPanel {
           copy.textContent = link;
         }
       });
+      const qr = el('div', {
+        className: 'classroom-qr',
+        role: 'img',
+        ariaLabel: `QR code for ${link}`,
+      });
+      qr.innerHTML = renderSVG(link, { border: 1, whiteColor: '#ffffff', blackColor: '#060914' });
       this.root.replaceChildren(
         el('header', {}, el('h2', {}, 'Your class'), this.closeButton('End class')),
-        el('p', { className: 'classroom-code' }, formatCode(this.host.code)),
         el(
-          'p',
-          { className: 'muted' },
-          'Students open the link, or press Classroom and type the code.',
+          'div',
+          { className: 'classroom-share' },
+          qr,
+          el(
+            'div',
+            {},
+            el('p', { className: 'classroom-code' }, formatCode(this.host.code)),
+            el(
+              'p',
+              { className: 'muted' },
+              'Students scan the code, open the link, or press Classroom and type the code.',
+            ),
+            el('p', { className: 'classroom-row' }, copy, count),
+          ),
         ),
-        el('p', { className: 'classroom-row' }, copy, count),
+        driver,
         hands,
       );
     } catch (err) {
@@ -180,7 +271,19 @@ export class ClassroomPanel {
       const makePeer = await loadPeerJs();
       this.viewer = await ClassroomViewer.join(makePeer, code, name, {
         onState: (s) => this.hooks.follow(s),
+        onControl: (granted) => {
+          status.classList.toggle('driving', granted);
+          if (granted) {
+            this.hooks.stopFollowing();
+            status.textContent = 'You are driving: everyone sees your view';
+            this.hooks.notice('The teacher gave you control: everyone sees what you do.');
+          } else {
+            status.textContent = STATUS.connected;
+          }
+        },
+        onPointer: (who, x, y) => this.pointers.show('teacher', who, x, y, true),
         onStatus: (s, viewers) => {
+          if (this.viewer?.driving && s === 'connected') return;
           status.textContent =
             s === 'connected' ? `${STATUS.connected} · ${viewers} watching` : STATUS[s];
           status.dataset.status = s;
