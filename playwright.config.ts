@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: 'e2e',
   timeout: 45_000,
   retries: process.env.CI ? 1 : 0,
+  // Each test renders WebGL in software: more than two at once starves them of CPU.
+  workers: process.env.CI ? 1 : 2,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: deployed ?? 'http://localhost:4173',

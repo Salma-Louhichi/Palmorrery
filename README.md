@@ -203,7 +203,9 @@ The camera only works on `localhost` or over HTTPS.
 - Vitest unit tests with **≥ 90% coverage enforced** on the packages
 - GitHub Actions runs lint, format check, typecheck, coverage, build and Playwright browser tests on every push and PR
 - After each deploy, a smoke test waits for the live site to serve the new commit and runs the browser tests against it, including the edge function
-- Accessibility: everything works with mouse and keyboard; with `prefers-reduced-motion`, time starts paused, nothing spins or twinkles, and the camera jumps instead of gliding
+- Security: a strict Content Security Policy (no eval; only this site plus the three services used on demand) and other headers, from one file used by both Netlify and the test server, so the browser tests run under the live policy and fail on any violation
+- Installable, and works offline after the first visit: a service worker built with the exact file list of each deploy; MediaPipe's 17 MB are cached only once the camera is used
+- Accessibility: WCAG 2.1 AA checked by axe-core on every screen in CI; everything works with mouse and keyboard; with `prefers-reduced-motion`, time starts paused, nothing spins or twinkles, and the camera jumps instead of gliding
 
 ## Tech
 

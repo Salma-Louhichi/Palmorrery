@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
+import { pwa } from './pwa.ts';
 import { netlifyHeaders, SECURITY_HEADERS } from './security-headers.ts';
 
 /** The commit being built: Netlify's, GitHub's, or the local checkout's. */
@@ -33,7 +34,7 @@ const versionFile = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [versionFile()],
+  plugins: [versionFile(), pwa(commit)],
   build: {
     target: 'es2022',
     sourcemap: true,

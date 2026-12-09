@@ -645,3 +645,10 @@ function frame(now: number): void {
 hud.setPlaying(playing);
 hud.showPart(null, false);
 requestAnimationFrame(frame);
+
+// Installable, and works offline after the first visit (the service worker is built by pwa.ts).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('No offline mode', err));
+  });
+}

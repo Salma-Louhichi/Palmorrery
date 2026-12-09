@@ -257,12 +257,12 @@ palmorrery/
 
 ## Phase 8 — Polish, accessibility, reach (1 week)
 
-- [ ] Accessibility: every action has a keyboard path; ARIA live region announces selections; `prefers-reduced-motion`; contrast checked with axe in Playwright
+- [x] Accessibility: every action has a keyboard path; ARIA live region announces selections; `prefers-reduced-motion`; WCAG 2.1 AA checked with axe in Playwright
 - [ ] i18n: English, French, Arabic (RTL layout), using a tiny typed dictionary
-- [ ] PWA: installable, offline after first load (service worker caches the model)
+- [x] PWA: installable, offline after first load (service worker caches the model the first time the camera starts)
 - [ ] Mobile: touch gestures plus front camera; responsive HUD
 - [ ] Privacy page: what runs where, and that no video is uploaded
-- [ ] Security headers: CSP (`_headers` file), `Permissions-Policy: camera=(self)`
+- [x] Security headers: CSP (`_headers` file), `Permissions-Policy: camera=(self)`, tested in the browser
 - [ ] Error tracking with Sentry free tier (optional), with no PII
 
 ---
