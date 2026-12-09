@@ -66,6 +66,11 @@ export class Hud {
   private readonly info = $('info');
   private readonly perf = $('perf');
   private readonly eventCaption = $('event-caption');
+  private readonly panel = $('panel');
+  private readonly sheetToggle = $<HTMLButtonElement>('sheet-toggle');
+  private readonly sheetTitle = $('sheet-title');
+  /** Phones and tablets: say "tap", and make room for fingers. */
+  private readonly touch = matchMedia('(pointer: coarse)').matches;
   private readonly scrub = $('scrub');
   private readonly cursor = $('cursor');
   private readonly tourText = $('tour-text');
@@ -90,6 +95,9 @@ export class Hud {
       this.ccLang.append(option);
     }
     $('notice-close').addEventListener('click', () => (this.notice.hidden = true));
+    this.sheetToggle.addEventListener('click', () =>
+      this.setSheetOpen(!this.panel.classList.contains('open')),
+    );
   }
 
   private set(key: string, value: string, apply: () => void): void {
@@ -262,14 +270,28 @@ export class Hud {
     this.cursor.classList.toggle('pinch', mode === 'pinch');
   }
 
+  /**
+   * Opens or closes the readout. Only phones show it as a sheet (see style.css); on larger
+   * screens the panel is always open and this changes nothing you can see.
+   */
+  setSheetOpen(open: boolean): void {
+    this.panel.classList.toggle('open', open);
+    this.sheetToggle.setAttribute('aria-expanded', String(open));
+  }
+
   showPart(part: Part | null, cameraOn: boolean): void {
     this.info.replaceChildren();
+    this.sheetTitle.textContent = part ? part.name : 'About this model';
+    // Picking a part opens the sheet to read about it; letting go closes it again.
+    this.setSheetOpen(part !== null);
     if (!part) {
       const p = document.createElement('p');
       p.className = 'muted';
       p.textContent = cameraOn
         ? 'Point at a part to learn about it. Pinch it to pull it out.'
-        : 'Click a part to learn about it and pull it out.';
+        : this.touch
+          ? 'Tap a part to learn about it and pull it out. Drag to move, pinch to zoom, two fingers to turn.'
+          : 'Click a part to learn about it and pull it out.';
       this.info.append(p);
       return;
     }

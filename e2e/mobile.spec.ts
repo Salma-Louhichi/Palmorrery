@@ -1,0 +1,69 @@
+import { devices, expect, test, type Page } from '@playwright/test';
+
+/** The phone layout: nothing off screen, the scene clear, details in a sheet. */
+// Everything about an iPhone SE but its browser engine: the tests run in Chromium.
+const phone = { ...devices['iPhone SE'], defaultBrowserType: undefined };
+test.use(phone);
+
+/** Every visible control lies inside the screen. */
+async function offScreen(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('button, select, input, .readout, .dock')]
+      .filter((el) => el.offsetParent !== null && !el.closest('#labels'))
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
+      })
+      .map((el) => el.id || el.className || el.tagName),
+  );
+}
+
+test('fits the screen and offers touch wording', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Explore by touch' })).toBeVisible();
+  expect(await offScreen(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Explore by touch' }).click();
+  await expect(page.locator('#perf')).toHaveText(/fps/);
+  expect(await offScreen(page)).toEqual([]);
+  // The zoom buttons give way to pinching; the time controls are all on screen.
+  await expect(page.locator('#zoom-in')).toBeHidden();
+  for (const id of ['#play', '#date', '#now', '#events'])
+    await expect(page.locator(id)).toBeVisible();
+});
+
+test('keeps details in a sheet that opens on tap and when a part is chosen', async ({ page }) => {
+  await page.goto('./?mode=mouse');
+  const sheet = page.locator('#panel');
+  const toggle = page.locator('#sheet-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const closed = (await sheet.boundingBox())?.height ?? 0;
+  expect(closed).toBeLessThan(60);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.tour-btn')).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('.tour-btn')).toBeHidden();
+
+  await page.locator('.label', { hasText: 'Jupiter' }).click();
+  await expect(page.locator('#sheet-title')).toHaveText('Jupiter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.info .stats')).toBeVisible();
+});
+
+test('never lets two planet labels overlap', async ({ page }) => {
+  await page.goto('./?mode=mouse');
+  await expect(page.locator('#perf')).toHaveText(/fps/);
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#labels .label')]
+      .filter((l) => getComputedStyle(l).visibility === 'visible')
+      .map((l) => l.getBoundingClientRect()),
+  );
+  expect(boxes.length).toBeGreaterThan(2);
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      expect(overlap).toBe(false);
+    }
+  }
+});

@@ -284,6 +284,7 @@ startCamera.addEventListener('click', async () => {
     );
     video.hidden = false;
     intro.hidden = true;
+    document.body.classList.add('camera-on');
     if (params.has('bench')) runBench();
     hud.showPart(stage.part(stage.selected), true);
   } catch (err) {
@@ -298,7 +299,18 @@ startCamera.addEventListener('click', async () => {
   }
 });
 
-$('start-mouse').addEventListener('click', () => (intro.hidden = true));
+const startMouse = $<HTMLButtonElement>('start-mouse');
+if (matchMedia('(pointer: coarse)').matches) startMouse.textContent = 'Explore by touch';
+startMouse.addEventListener('click', () => (intro.hidden = true));
+
+// Phones stack the readout sheet on top of the bottom bar, whose height changes with what it
+// shows (the time controls only appear for the Solar System).
+const bottomBar = document.querySelector<HTMLElement>('.bottom-bar');
+if (bottomBar) {
+  new ResizeObserver(() =>
+    document.documentElement.style.setProperty('--bar-h', `${bottomBar.offsetHeight}px`),
+  ).observe(bottomBar);
+}
 
 // Deep links: `?mode=mouse` skips the intro, `?model=1..4` opens a model, `?explode=0..1`.
 const params = new URLSearchParams(location.search);

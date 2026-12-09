@@ -630,6 +630,7 @@ export class Stage {
   private buildLabels(): void {
     this.labelLayer.replaceChildren();
     this.labels.clear();
+    this.labelSize.clear();
     for (const part of this.model.parts) {
       const label = document.createElement('button');
       label.type = 'button';
@@ -644,9 +645,30 @@ export class Stage {
     }
   }
 
+  /** Label sizes, measured once (reading them every frame would force a layout). */
+  private readonly labelSize = new Map<HTMLElement, { w: number; h: number }>();
+
+  private sizeOf(label: HTMLElement): { w: number; h: number } {
+    let size = this.labelSize.get(label);
+    if (!size || size.w === 0) {
+      size = { w: label.offsetWidth, h: label.offsetHeight };
+      this.labelSize.set(label, size);
+    }
+    return size;
+  }
+
   private updateLabels(): void {
     const circles = new Map(this.model.parts.map((p) => [p.id, this.screenCircle(p)]));
-    for (const part of this.model.parts) {
+    // Place labels biggest part first (the selected one before all), and skip any label that
+    // would land on one already placed: on a small screen the inner planets' labels would
+    // otherwise pile up. A skipped label comes back when it's selected or there's room.
+    const order = [...this.model.parts].sort((p, q) => {
+      if (p.id === this.selectedId) return -1;
+      if (q.id === this.selectedId) return 1;
+      return (circles.get(q.id)?.r ?? 0) - (circles.get(p.id)?.r ?? 0);
+    });
+    const placed: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
+    for (const part of order) {
       const label = this.labels.get(part.id);
       if (!label) continue;
       const c = circles.get(part.id);
@@ -663,15 +685,30 @@ export class Stage {
         label.style.visibility = 'hidden';
         continue;
       }
-      label.style.visibility = 'visible';
-      label.style.opacity = String(this.fade);
       const a = THREE.MathUtils.degToRad(part.labelAngle ?? 0);
       const dx = Math.cos(a);
       const dy = -Math.sin(a);
       const x = c.x + dx * (c.r + 8);
       const y = c.y + dy * (c.r + 8);
-      const shiftX = dx < -0.3 ? '-100%' : dx > 0.3 ? '0%' : '-50%';
-      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shiftX}, -50%)`;
+      const shift = dx < -0.3 ? -1 : dx > 0.3 ? 0 : -0.5;
+      const { w, h } = this.sizeOf(label);
+      const box = {
+        x0: x + shift * w - 2,
+        y0: y - h / 2 - 2,
+        x1: x + (shift + 1) * w + 2,
+        y1: y + h / 2 + 2,
+      };
+      const overlaps = placed.some(
+        (o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0,
+      );
+      if (overlaps && part.id !== this.selectedId) {
+        label.style.visibility = 'hidden';
+        continue;
+      }
+      placed.push(box);
+      label.style.visibility = 'visible';
+      label.style.opacity = String(this.fade);
+      label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${shift * 100}%, -50%)`;
     }
   }
 }

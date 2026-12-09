@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="The solar system in the palm of your hand. A gesture-controlled 3D orrery that runs entirely in your browser."
@@ -59,6 +59,18 @@
 
     <!-- Right: live readout of the hand and the selected part. -->
     <aside class="readout" id="panel" aria-label="Readout">
+      <!-- On phones the readout is a bottom sheet; this handle opens and closes it. -->
+      <button
+        class="sheet-toggle"
+        id="sheet-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="panel"
+      >
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <span class="sheet-title" id="sheet-title">About this model</span>
+        <span class="sheet-chevron" aria-hidden="true"></span>
+      </button>
       <div class="gesture-line">
         <span class="overline">Gesture</span>
         <strong class="gesture-name" id="gesture">None</strong>

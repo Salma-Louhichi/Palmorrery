@@ -1161,6 +1161,448 @@ button {
   }
 }
 
+/* The bottom-sheet handle exists only on phones (below). */
+.sheet-toggle {
+  display: none;
+}
+
+/* ---- Phones: the scene first, controls at the edges, details in a sheet ---- */
+
+/* Upright phones, and phones held sideways (short and touch). */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  :root {
+    --edge: 12px;
+  }
+
+  /* Header: one compact block, tabs on one swipeable line. */
+  .masthead {
+    top: calc(var(--edge) + env(safe-area-inset-top));
+    max-width: calc(100vw - 2 * var(--edge) - 96px);
+  }
+
+  .kicker {
+    margin-bottom: 2px;
+    font-size: 11px;
+  }
+
+  .masthead h1 {
+    font-size: 30px;
+  }
+
+  .model-tabs {
+    max-width: calc(100vw - 2 * var(--edge));
+    margin-top: 6px;
+  }
+
+  .model-tabs button {
+    padding: 8px 9px;
+    font-size: 12.5px;
+  }
+
+  .model-tabs kbd {
+    display: none;
+  }
+
+  /* Planet labels smaller, so they don't cover the planets. */
+  .label {
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+
+  /* Bottom: the time and explode controls, two tidy rows. */
+  .bottom-bar {
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+    display: block;
+  }
+
+  /*
+   * A fixed grid, so nothing reflows as labels change ("Pause"/"Play"):
+   *   Explode ——— | Speed ———
+   *   Play | date | Now | Events
+   */
+  .dock {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+  }
+
+  .dock .slider {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    min-width: 0;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .dock .slider.speed {
+    grid-column: 3 / 5;
+  }
+
+  /* Models without a date: explode takes the whole row. */
+  .dock:has(.time[hidden]) .slider {
+    grid-column: 1 / -1;
+  }
+
+  /* Sliders take whatever room is left, and never widen their columns. */
+  .dock .slider input,
+  .slider.speed input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+  }
+
+  /* The time group's items join the dock: speed beside explode, buttons on the next row. */
+  .time {
+    display: contents;
+  }
+
+  #play,
+  .date-field,
+  #now,
+  .events {
+    grid-row: 2;
+  }
+
+  .scrub {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .date-field {
+    min-width: 0;
+  }
+
+  #date {
+    width: 100%;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  #play,
+  #now {
+    padding: 4px 8px;
+  }
+
+  .events select {
+    max-width: 82px;
+    padding: 0 4px;
+  }
+
+  #play,
+  #now,
+  #date,
+  .events select {
+    min-height: 36px;
+  }
+
+  /* Above the closed sheet's handle; hidden while the sheet is open. */
+  .event-caption {
+    bottom: calc(100% + 60px);
+    max-width: calc(100vw - 2 * var(--edge));
+    white-space: normal;
+    text-align: center;
+  }
+
+  body:has(.readout.open) .event-caption {
+    display: none;
+  }
+
+  /* Recitation, captions and reset view: small round buttons in the top-right corner. */
+  .audio-deck {
+    position: fixed;
+    top: calc(var(--edge) + env(safe-area-inset-top));
+    right: var(--edge);
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .recite-btn {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .recite-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .cc-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  /* Pick a caption language only while captions are on. */
+  .cc-lang {
+    display: none;
+  }
+
+  /* To the left of the CC button, so the column of round buttons stays one column. */
+  .cc-btn[aria-pressed='true'] + .cc-lang {
+    position: absolute;
+    top: 140px;
+    right: 0;
+    display: block;
+  }
+
+  .cc-lang select {
+    height: 32px;
+    max-width: 120px;
+  }
+
+  /* Pinch zooms; only the reset-view compass stays, under the audio buttons. */
+  .map-controls {
+    position: fixed;
+    top: calc(var(--edge) + env(safe-area-inset-top) + 92px);
+    right: var(--edge);
+    display: block;
+  }
+
+  .map-controls #zoom-in,
+  .map-controls #zoom-out {
+    display: none;
+  }
+
+  .map-controls button {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* The readout is a bottom sheet above the bar: a handle when closed, details when open. */
+  .readout {
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom) + var(--bar-h, 96px) + 8px);
+    width: auto;
+    max-height: 46dvh;
+    padding: 0 16px 12px;
+    transition: max-height 0.25s ease;
+  }
+
+  .readout:not(.open) {
+    max-height: 44px;
+    overflow: hidden;
+  }
+
+  .readout:not(.open) > :not(.sheet-toggle) {
+    display: none;
+  }
+
+  .sheet-toggle {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% + 32px);
+    min-height: 44px;
+    margin: 0 -16px 6px;
+    padding: 0 16px;
+    border: 0;
+    background: var(--glass-strong);
+    font-family: var(--serif);
+    font-size: 17px;
+    text-align: left;
+  }
+
+  .sheet-grip {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--hair-strong);
+  }
+
+  .sheet-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sheet-chevron {
+    width: 9px;
+    height: 9px;
+    border-top: 1.5px solid var(--muted);
+    border-left: 1.5px solid var(--muted);
+    transform: translateY(2px) rotate(45deg);
+    transition: transform 0.25s;
+  }
+
+  .readout.open .sheet-chevron {
+    transform: translateY(-2px) rotate(225deg);
+  }
+
+  /* Without a camera there is no gesture to show. */
+  body:not(.camera-on) .readout .gesture-line {
+    display: none;
+  }
+
+  .tour-btn {
+    margin-top: 10px;
+  }
+
+  /* The sheet's handle already names the part. */
+  .readout .info h3 {
+    display: none;
+  }
+
+  /* Captions and notices: full width, clear of the header and the sheet. */
+  .captions {
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: calc(var(--edge) + var(--bar-h, 96px) + 60px);
+    width: auto;
+    transform: none;
+    animation: none;
+  }
+
+  .notice {
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+    transform: none;
+  }
+
+  /* Intro card: fits the screen, buttons full width. */
+  .intro {
+    padding: 16px;
+  }
+
+  .intro-card {
+    padding: 28px 22px 24px;
+  }
+
+  .intro h2 {
+    font-size: 44px;
+  }
+
+  .intro-actions button {
+    flex: 1 1 100%;
+  }
+
+  /* Classroom and trainer panels: full width. */
+  .classroom,
+  .trainer {
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+    transform: none;
+  }
+
+  .trainer {
+    top: calc(var(--edge) + env(safe-area-inset-top));
+    max-height: calc(100dvh - 2 * var(--edge));
+  }
+
+  .classroom-share {
+    grid-template-columns: 96px 1fr;
+  }
+
+  .classroom-qr svg {
+    width: 96px;
+    height: 96px;
+  }
+
+  .classroom-join {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .classroom-join button {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones held sideways: little height, so every control on one row. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .dock {
+    grid-template-columns: 1fr 1fr auto minmax(110px, 150px) auto auto;
+  }
+
+  .dock .slider,
+  .dock .slider.speed,
+  #play,
+  .date-field,
+  #now,
+  .events {
+    grid-row: 1;
+  }
+
+  .dock .slider {
+    grid-column: 1;
+  }
+
+  .dock .slider.speed {
+    grid-column: 2;
+  }
+
+  #play {
+    grid-column: 3;
+  }
+
+  .date-field {
+    grid-column: 4;
+  }
+
+  #now {
+    grid-column: 5;
+  }
+
+  .events {
+    grid-column: 6;
+  }
+
+  .dock:has(.time[hidden]) .slider {
+    grid-column: 1 / -1;
+  }
+
+  .masthead h1 {
+    font-size: 24px;
+  }
+
+  .readout {
+    left: auto;
+    width: min(380px, 50vw);
+    max-height: 70dvh;
+  }
+}
+
+/* Small phones (iPhone SE and narrower): tighter buttons, so the date keeps its room. */
+@media (max-width: 400px) {
+  #play,
+  #now {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .events select {
+    max-width: 70px;
+    font-size: 12px;
+  }
+
+  /* Tapping the date opens the phone's own date picker; its icon only takes space. */
+  #date::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
