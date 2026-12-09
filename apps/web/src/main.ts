@@ -177,8 +177,12 @@ const countryParam = new URLSearchParams(location.search).has('country');
 if (!isCaptionLang(storedLang) || countryParam) {
   void detectCountry({
     search: location.search,
+    // A country lookup service, if this deploy has one (VITE_GEO_URL, returning
+    // {"country":"TN"}); GitHub Pages has none, so the browser's hints are used.
     fetchGeo: async () => {
-      const res = await fetch('/api/geo', { signal: AbortSignal.timeout(2500) });
+      const url = import.meta.env.VITE_GEO_URL;
+      if (!url) return null;
+      const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
       if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null;
       return res.json();
     },
@@ -657,6 +661,8 @@ setTimeout(() => stage.prebuild(), 6000);
 // Installable, and works offline after the first visit (the service worker is built by pwa.ts).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('No offline mode', err));
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch((err) => console.warn('No offline mode', err));
   });
 }

@@ -1,14 +1,17 @@
-/**
- * Response headers for every page, in one place: written to dist/_headers for Netlify, and
- * served by `vite preview`, so the browser tests run under the same policy as the live site.
- */
+import type { Plugin } from 'vite';
 
-/** Where the page may load from or talk to, and nothing else. */
+/**
+ * The page's Content Security Policy. GitHub Pages can't send custom headers, so the build
+ * puts it in a <meta> tag at the top of index.html. `vite preview` serves the same build, so
+ * the browser tests run under exactly the policy the live site has.
+ *
+ * (A <meta> policy can't set frame-ancestors, and Pages can't send Permissions-Policy or
+ * nosniff; a host with header support would add those.)
+ */
 const CSP = {
   'default-src': ["'self'"],
-  // No eval. WebAssembly is compiled for MediaPipe only; blob: is the hand-tracking worker
-  // loading MediaPipe's glue script as a module (see tracker.worker.ts).
-  'script-src': ["'self'", "'wasm-unsafe-eval'", 'blob:'],
+  // No eval. WebAssembly is compiled for MediaPipe only.
+  'script-src': ["'self'", "'wasm-unsafe-eval'"],
   'worker-src': ["'self'", 'blob:'],
   // The page's own inline <style> (shown before CSS loads) and style attributes.
   'style-src': ["'self'", "'unsafe-inline'"],
@@ -27,7 +30,6 @@ const CSP = {
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
   'form-action': ["'self'"],
-  'frame-ancestors': ["'none'"],
   'upgrade-insecure-requests': [],
 };
 
@@ -35,31 +37,15 @@ export const CONTENT_SECURITY_POLICY = Object.entries(CSP)
   .map(([k, v]) => [k, ...v].join(' '))
   .join('; ');
 
-export const SECURITY_HEADERS: Record<string, string> = {
-  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
-  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Cross-Origin-Opener-Policy': 'same-origin',
-};
-
-/** Netlify's _headers file. */
-export function netlifyHeaders(): string {
-  const all = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`);
-  const immutable = '  Cache-Control: public, max-age=31536000, immutable';
-  return [
-    '/*',
-    ...all,
-    '',
-    '/mediapipe/*',
-    immutable,
-    '',
-    '/assets/*',
-    immutable,
-    '',
-    '/sw.js',
-    '  Cache-Control: no-cache',
-    '',
-  ].join('\n');
-}
+/** Adds the policy to the built index.html (not in dev: the dev server injects scripts). */
+export const contentSecurityPolicy = (): Plugin => ({
+  name: 'palmorrery-csp',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+      injectTo: 'head-prepend',
+    },
+  ],
+});

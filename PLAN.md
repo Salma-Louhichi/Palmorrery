@@ -108,7 +108,7 @@ palmorrery/
 - [ ] `.gitignore`, `.nvmrc` (Node 20)
 - [ ] Scripts: `dev`, `build`, `test`, `typecheck`, `lint`, `format`
 - [ ] GitHub Actions `ci.yml`: install → lint → typecheck → test → build on every push and PR
-- [ ] Hosting: connect the repo to Cloudflare Pages (or Netlify). Build command `npm run build`, output `apps/web/dist`. This gives automatic preview deploys per PR.
+- [x] Hosting: GitHub Pages, deployed by CI only after every check passes, then smoke-tested live (moved from Netlify, whose credit plan paused deploys)
 - [ ] GitHub settings: protect `main` (require CI), enable Dependabot, add description and topics
 - [ ] LICENSE (MIT)
 

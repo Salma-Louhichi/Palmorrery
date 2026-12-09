@@ -1,7 +1,5 @@
+# The site moved to GitHub Pages (deployed by .github/workflows/ci.yml after the tests pass).
+# This stops Netlify from building, so it never spends credits, while the project is still
+# connected to the repository.
 [build]
-  command = "npm run build"
-  publish = "apps/web/dist"
-  edge_functions = "netlify/edge-functions"
-
-[build.environment]
-  NODE_VERSION = "20"
+  ignore = "exit 0"

@@ -4,7 +4,7 @@
 
 A 3D orrery that you control with hand gestures through your webcam. Everything runs in the browser: hand tracking, gesture recognition and rendering. Your video never leaves your device.
 
-**Live: [palmorrery.netlify.app](https://palmorrery.netlify.app)**
+**Live: [salma-louhichi.github.io/Palmorrery](https://salma-louhichi.github.io/Palmorrery/)**
 
 ![Palmorrery: a hand spreads the solar system apart, rotates it, then moves through the Milky Way, the Earth and the Sun](docs/demo.gif)
 
@@ -92,8 +92,9 @@ Turning on **Quran recitation** plays verses that speak about the model on scree
 **CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. The translation language is chosen from where the visitor is:
 
 1. `?country=XX` in the URL, for testing (for example `?country=TN` gives French and `?country=SA` gives Arabic only).
-2. A tiny [Netlify Edge Function](netlify/edge-functions/geo.ts), `/api/geo`, which returns only the visitor's country code from Netlify's free geolocation.
-3. The browser's time zone, then the region in the browser language (used in local development).
+2. The browser's time zone (Africa/Tunis gives French), then the region in the browser language.
+
+No server is asked where the visitor is. (A host with a geolocation service can plug one in with `VITE_GEO_URL`; GitHub Pages has none.)
 
 Languages: Arabic, English, French (also used for the Maghreb), German, Spanish, Turkish, Urdu and Indonesian. A language picked by hand is saved and always wins over detection.
 
@@ -121,7 +122,6 @@ Each gesture in the panel is acted out by a small animated gold hand. The hand i
 │                                                                                  │
 │  Classroom ◄── @palmorrery/protocol (Zod) ──► WebRTC data channel ──► students   │
 └──────────────────────────────────────────────────────────────────────────────────┘
-        /api/geo (Netlify Edge): country code only, for caption language
 ```
 
 - **`packages/gesture-engine`**: pure TypeScript with no DOM or WebGL dependencies. It turns raw landmarks into stable gestures:
@@ -185,8 +185,9 @@ That is at worst about 0.17° on the sky, on the same order as the errors JPL pu
 - **The test set is the end of each recording, not random frames.** Neighbouring frames are near-copies, so a random split puts the same pose in both sets and reports a flattering accuracy.
 - **The small network runs on the CPU, not WebGL.** With about 7,500 weights, a WebGL prediction is mostly spent uploading the input and reading the answer back: 8.5 ms a frame, against 0.1 ms in plain JavaScript.
 - **WebRTC for the classroom, not a WebSocket server.** A server would relay every update and need an account, hosting and upkeep. Peer-to-peer data channels send the view straight between browsers. The cost: a public signalling server with no uptime promise, and a teacher's upload that grows with the class (about 3 KB/s per student, fine for a classroom). Past that, a Cloudflare Durable Object relay is the next step.
-- **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The one server call, `/api/geo`, returns a country code and nothing else.
-- **Every deploy is tested where it runs.** The build stamps its commit into `/version.json`. After CI passes, a workflow waits until the live site serves that commit and runs the browser tests against it.
+- **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The site is static files on GitHub Pages: no server of ours sees anything.
+- **Static hosting on GitHub Pages.** The app needs no server, so static files are enough. Pages costs nothing for a public repository and has no build credits to run out. That's why the site left Netlify, whose credit plan paused deploys. The cost: no custom headers, so the security policy lives in a `<meta>` tag, and no geolocation, so the caption language comes from the browser's time zone.
+- **Every deploy is tested where it runs.** The build stamps its commit into `version.json`. CI deploys the exact build that passed, waits until the live site serves that commit, and runs the browser tests against it.
 
 ## Run it locally
 
@@ -204,14 +205,14 @@ The camera only works on `localhost` or over HTTPS.
 - TypeScript in strict mode (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)
 - Vitest unit tests with **≥ 90% coverage enforced** on the packages
 - GitHub Actions runs lint, format check, typecheck, coverage, build and Playwright browser tests on every push and PR
-- After each deploy, a smoke test waits for the live site to serve the new commit and runs the browser tests against it, including the edge function
-- Security: a strict Content Security Policy (no eval; only this site plus the three services used on demand) and other headers, from one file used by both Netlify and the test server, so the browser tests run under the live policy and fail on any violation
+- Build → test → deploy → test again: only a build that passed every check is deployed to GitHub Pages, then the same browser tests run against the live site once it serves that commit
+- Security: a strict Content Security Policy (no eval; only this site plus the three services used on demand) in the built page itself, so the browser tests run under exactly the live policy and fail on any violation
 - Installable, and works offline after the first visit: a service worker built with the exact file list of each deploy; MediaPipe's 17 MB are cached only once the camera is used
 - Accessibility: WCAG 2.1 AA checked by axe-core on every screen in CI; everything works with mouse and keyboard; with `prefers-reduced-motion`, time starts paused, nothing spins or twinkles, and the camera jumps instead of gliding
 
 ## Tech
 
-TypeScript · Three.js · MediaPipe Tasks Vision · TensorFlow.js · WebRTC (PeerJS) · Zod · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · Netlify
+TypeScript · Three.js · MediaPipe Tasks Vision · TensorFlow.js · WebRTC (PeerJS) · Zod · Vite · Vitest · Playwright · ESLint · Prettier · GitHub Actions · GitHub Pages
 
 ## License
 

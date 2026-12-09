@@ -1,9 +1,9 @@
 /**
  * Picks the caption language for Quran translations from where the visitor is.
  *
- * Order: a `?country=XX` test override, then the visitor's country from the Netlify edge
- * function (`/api/geo`), then the browser's time zone, then the region in the browser
- * language. A language the visitor picked themselves always wins over detection.
+ * Order: a `?country=XX` test override, then a country lookup service if the deploy has one
+ * (VITE_GEO_URL; GitHub Pages has none), then the browser's time zone, then the region in
+ * the browser language. A language the visitor picked themselves always wins over detection.
  * Only the country is ever used, never a city or an IP address.
  */
 
@@ -51,7 +51,7 @@ export function langForCountry(code: string | null | undefined): CaptionLang {
   return (code && COUNTRY_LANG[code.toUpperCase()]) || 'en';
 }
 
-/** A few time zones, enough to guess the country when the edge function isn't there. */
+/** A few time zones, enough to guess the country without a lookup service. */
 const TIME_ZONES: Readonly<Record<string, string>> = {
   'Africa/Tunis': 'TN',
   'Africa/Algiers': 'DZ',
@@ -114,7 +114,7 @@ export async function detectCountry(
     const code = typeof geo?.country === 'string' ? geo.country.toUpperCase() : null;
     if (isCountryCode(code)) return { code, source: 'network' };
   } catch {
-    // No edge function (local dev) or offline: fall through to the browser's hints.
+    // No lookup service, or offline: fall through to the browser's hints.
   }
 
   const tz = countryForTimeZone(o.timeZone);

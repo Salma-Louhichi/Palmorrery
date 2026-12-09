@@ -20,20 +20,20 @@ const summary = (r: Awaited<ReturnType<typeof scan>>) =>
   );
 
 test('the intro screen', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.getByRole('button', { name: 'Start camera' })).toBeVisible();
   expect(summary(await scan(page))).toEqual([]);
 });
 
 test('the main view, with every panel open', async ({ page }) => {
-  await page.goto('/?mode=mouse');
+  await page.goto('./?mode=mouse');
   await expect(page.locator('#perf')).toHaveText(/fps/);
   await page.locator('details.help').nth(1).locator('summary').click();
   expect(summary(await scan(page))).toEqual([]);
 });
 
 test('the trainer and the classroom panels', async ({ page }) => {
-  await page.goto('/?mode=mouse&train');
+  await page.goto('./?mode=mouse&train');
   await expect(page.locator('.trainer')).toBeVisible();
   await page.getByRole('button', { name: /Classroom/ }).click();
   await expect(page.locator('.classroom')).toBeVisible();

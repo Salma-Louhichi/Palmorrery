@@ -9,6 +9,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Build → test → deploy → test the live site. Everything is built for GitHub Pages, which
+# serves the site under /Palmorrery/, and the exact build that passed the tests is deployed.
+env:
+  BASE_PATH: /Palmorrery/
+  SITE: https://salma-louhichi.github.io/Palmorrery/
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -61,3 +67,57 @@ jobs:
         with:
           name: lighthouse
           path: .lighthouseci
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, budgets]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  # The same browser tests, against the live site, once it serves this commit.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for the live site to serve this commit
+        run: |
+          for i in $(seq 1 60); do
+            got=$(curl -fsS "${SITE}version.json?t=$i" | jq -r .commit || echo "")
+            echo "live: ${got:-unreachable}, want: $GITHUB_SHA"
+            [ "$got" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo "::error::The live site did not serve $GITHUB_SHA within 10 minutes"
+          exit 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          SMOKE_URL: ${{ env.SITE }}
+          CLASSROOM_E2E: '1'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-report
+          path: playwright-report

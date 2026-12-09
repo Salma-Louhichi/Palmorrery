@@ -13,14 +13,14 @@ test('a student follows the teacher’s view live', async ({ browser }) => {
   const teacher = await (await browser.newContext()).newPage();
   const student = await (await browser.newContext()).newPage();
 
-  await teacher.goto('/?mode=mouse');
+  await teacher.goto('./?mode=mouse');
   await teacher.getByRole('button', { name: /Classroom/ }).click();
   await teacher.getByRole('button', { name: 'Start a class' }).click();
   const codeText = await teacher.locator('.classroom-code').textContent({ timeout: 20_000 });
   const code = (codeText ?? '').replace(/^ORB-|-/g, '');
   expect(code).toMatch(/^[A-Z2-9]{6}$/);
 
-  await student.goto(`/?join=${code}`);
+  await student.goto(`./?join=${code}`);
   await expect(student.locator('.classroom-status')).toContainText('Following the teacher', {
     timeout: 30_000,
   });
