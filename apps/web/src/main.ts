@@ -604,6 +604,9 @@ function runBench(): void {
     }, 10_000);
   }, 3_000);
 }
+// `?stress=200000` adds that many extra particles, to measure how many the page can carry.
+const stress = Math.min(Number(params.get('stress')) || 0, 2_000_000);
+if (stress > 0) stage.addStressCloud(stress);
 if (params.has('bench')) runBench();
 
 function frame(now: number): void {

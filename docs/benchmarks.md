@@ -67,6 +67,14 @@ Measured on 9 December 2026 with `?bench`: 3 s of warm-up after the camera start
 | Solar System |    47,005 | Web Worker, GPU  | 60.0 | 16.7 / 16.8 ms  | 12.3 / 13.9 ms      | 38.9 / 56.1 ms         |
 | Solar System |    47,005 | main thread, GPU | 60.0 | 16.7 / 16.8 ms  | 9.1 / 11.6 ms       | 42.2 / 60.2 ms         |
 
+**With the real webcam** (the MacBook Air's FaceTime camera, a 1440×696 window at 2×, measured by the owner with `?bench` on 9 December 2026):
+
+| Scene        | Particles | Tracking        | fps | Frame p50 / p95 | Inference p50 / p95 | Camera→scene p50 / p95 |
+| ------------ | --------: | --------------- | --: | --------------- | ------------------- | ---------------------- |
+| Solar System |    37,120 | Web Worker, GPU |  60 | 16.7 / 17.6 ms  | 33.1 / 44.8 ms      | 65.1 / 82.7 ms         |
+
+The real camera's frames are larger than the fake camera's 640×480, so inference takes about 33 ms instead of 12, and capture-to-screen about 65 ms instead of 39. The page still draws at 60 fps throughout, because the model runs in the worker: the hand is recognised about 30 times a second while the scene keeps its full frame rate.
+
 What this shows:
 
 - **The particles cost the CPU almost nothing.** Every particle's position is fixed in its buffer; the planets move by moving their groups, and the twinkle is done in the vertex shader from a single time uniform. Going from 47,000 to 112,000 particles leaves the frame time at the 60 Hz display limit.
@@ -108,3 +116,18 @@ Lighthouse 13, mobile settings (4× slower CPU, slow 4G), on the production buil
 Accessibility and best practices are 100 in both. Building every model up front (over 200,000 particles) was one long task before anything could appear. Now the others are built one per idle moment, 6 s after load, so switching models is still instant. The SEO point was a missing `robots.txt`.
 
 **In CI**, Lighthouse runs on every push with three runs per check. GitHub's machines have no GPU, so the scene renders in software and performance scores about 63 there (blocking time about 1.6 s), for the same code. The CI bar for performance is set for that, to catch real regressions. Accessibility (100), best practices and SEO (95+) and layout shift are held to the same bar everywhere. A separate check keeps the JavaScript and CSS needed to start under 250 KB gzipped (now 174 KB), and every lazy chunk under 200 KB.
+
+## How many particles at 60 fps
+
+`?stress=N` adds N particles in a thick, twinkling disc, drawn and animated by the same shader as the models' particles. Same M1, headless Chrome on the Metal GPU, 1440×900 at 2×, Solar System on screen (47,005 particles of its own):
+
+| Particles on screen | Hand tracking   |  fps | Frame p50 / p95 |
+| ------------------: | --------------- | ---: | --------------- |
+|             247,005 | off             | 59.9 | 16.7 / 16.7 ms  |
+|             347,005 | off             | 59.8 | 16.7 / 16.7 ms  |
+|             447,005 | off             | 59.8 | 16.7 / 16.8 ms  |
+|             447,005 | Web Worker, GPU | 60.0 | 16.7 / 16.7 ms  |
+|             547,005 | off             | 47.8 | 16.7 / 33.4 ms  |
+|           1,047,005 | off             | 41.8 | 16.7 / 33.4 ms  |
+
+The page holds 60 fps up to about 450,000 particles, with hand tracking running too, and drops frames from about 550,000. The limit is the GPU drawing overlapping glowing points (fill rate), not JavaScript: the CPU does the same tiny amount of work per frame at every size, because positions never leave the GPU.

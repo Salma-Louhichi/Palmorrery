@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { createStarfield } from './particles';
+import { createCloud, createStarfield } from './particles';
 import { damp, type Model, type ModelEntry, type Part } from './models/types';
 import { ViewMemory } from './ViewMemory';
 
@@ -298,6 +298,32 @@ export class Stage {
     this.following = null;
   }
 
+  /** Extra particles for the `?stress=` benchmark, animated like the models'. */
+  private readonly stressMaterials: THREE.ShaderMaterial[] = [];
+
+  /**
+   * Benchmark only: adds `count` particles in a thick, twinkling disc around the model, drawn
+   * with the same shader as everything else, to measure how many the page can carry.
+   */
+  addStressCloud(count: number): void {
+    const cloud = createCloud(
+      count,
+      9001,
+      ['#9fb4ff', '#ffd9a0', '#ffffff', '#b7f3e8'],
+      (rand) => {
+        const r = 8 + Math.sqrt(rand()) * 90;
+        const a = rand() * Math.PI * 2;
+        return [r * Math.cos(a), (rand() - 0.5) * 12, r * Math.sin(a)];
+      },
+      { size: 0.25, twinkle: 0.4, opacity: 0.8 },
+    );
+    const material = cloud.material as THREE.ShaderMaterial;
+    const pr = material.uniforms.uPixelRatio;
+    if (pr) pr.value = Math.min(window.devicePixelRatio, 2);
+    this.stressMaterials.push(material);
+    this.pivot.add(cloud);
+  }
+
   /** Particles in the scene right now (stars plus the model on screen). */
   get particleCount(): number {
     let n = 0;
@@ -573,6 +599,10 @@ export class Stage {
     const shaderTime = this.reducedMotion ? 0 : time;
     const starTime = (this.starfield.material as THREE.ShaderMaterial).uniforms.uTime;
     if (starTime) starTime.value = shaderTime;
+    for (const mat of this.stressMaterials) {
+      const u = mat.uniforms.uTime;
+      if (u) u.value = shaderTime;
+    }
     for (const m of [model, ...this.leaving.map((l) => l.model)]) {
       for (const mat of m.materials) {
         const u = mat.uniforms.uTime;
