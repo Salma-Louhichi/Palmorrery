@@ -101,16 +101,16 @@ palmorrery/
 
 **Goal:** an empty but professional repo where CI is green.
 
-- [ ] `git init`, connect to `github.com/Salma-Louhichi/Palmorrery`
-- [ ] npm workspaces root `package.json` (`apps/*`, `packages/*`)
-- [ ] `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
-- [ ] ESLint flat config + Prettier + `.editorconfig`
-- [ ] `.gitignore`, `.nvmrc` (Node 20)
-- [ ] Scripts: `dev`, `build`, `test`, `typecheck`, `lint`, `format`
-- [ ] GitHub Actions `ci.yml`: install → lint → typecheck → test → build on every push and PR
+- [x] `git init`, connect to `github.com/Salma-Louhichi/Palmorrery`
+- [x] npm workspaces root `package.json` (`apps/*`, `packages/*`)
+- [x] `tsconfig.base.json` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+- [x] ESLint flat config + Prettier + `.editorconfig`
+- [x] `.gitignore`, `.nvmrc` (Node 20)
+- [x] Scripts: `dev`, `build`, `test`, `typecheck`, `lint`, `format`
+- [x] GitHub Actions `ci.yml`: install → lint → typecheck → test → build on every push and PR
 - [x] Hosting: GitHub Pages, deployed by CI only after every check passes, then smoke-tested live (moved from Netlify, whose credit plan paused deploys)
 - [ ] GitHub settings: protect `main` (require CI), enable Dependabot, add description and topics
-- [ ] LICENSE (MIT)
+- [x] LICENSE (MIT)
 
 **DoD:** pushing to `main` runs CI green and deploys a "Hello Palmorrery" page over HTTPS.
 
@@ -122,37 +122,37 @@ palmorrery/
 
 ### 1a. Gesture engine (`packages/gesture-engine`)
 
-- [ ] Types: `Vec3`, `Landmarks` (21 points), `HandFrame { landmarks, handedness, timestamp }`, `GestureState`
-- [ ] Landmark index constants (wrist, finger MCP/PIP/DIP/TIP)
-- [ ] **Normalization:** translate to wrist and scale by palm size (wrist → middle MCP), so results don't depend on distance from the camera
-- [ ] **Features:** per-finger extension (from joint angles, so rotation doesn't matter), thumb extension, pinch distance, openness (0–1), palm center, palm roll, palm normal
-- [ ] **Rule-based classifier:** `open`, `fist`, `point`, `pinch`, `peace`, `none`
-- [ ] **Stabilizer:** a gesture must hold for N ms before it is emitted; pinch uses hysteresis (enter < 0.25, exit > 0.40)
-- [ ] **One Euro filter** for smoothing continuous values (low jitter, low lag)
-- [ ] `GestureEngine.update(frames)` → `GestureState` (single hand + two-hand zoom distance)
-- [ ] Unit tests with synthetic hand poses, including rotated, scaled and translated copies to prove invariance
+- [x] Types: `Vec3`, `Landmarks` (21 points), `HandFrame { landmarks, handedness, timestamp }`, `GestureState`
+- [x] Landmark index constants (wrist, finger MCP/PIP/DIP/TIP)
+- [x] **Normalization:** translate to wrist and scale by palm size (wrist → middle MCP), so results don't depend on distance from the camera
+- [x] **Features:** per-finger extension (from joint angles, so rotation doesn't matter), thumb extension, pinch distance, openness (0–1), palm center, palm roll, palm normal
+- [x] **Rule-based classifier:** `open`, `fist`, `point`, `pinch`, `peace`, `none`
+- [x] **Stabilizer:** a gesture must hold for N ms before it is emitted; pinch uses hysteresis (enter < 0.25, exit > 0.40)
+- [x] **One Euro filter** for smoothing continuous values (low jitter, low lag)
+- [x] `GestureEngine.update(frames)` → `GestureState` (single hand + two-hand zoom distance)
+- [x] Unit tests with synthetic hand poses, including rotated, scaled and translated copies to prove invariance
 
 ### 1b. Hand tracking (`apps/web/src/tracking`)
 
-- [ ] `HandTracker` wrapping MediaPipe `HandLandmarker` (VIDEO mode, 2 hands, GPU delegate with CPU fallback)
-- [ ] Camera permission flow, with clear errors for denied access, no camera, or an insecure context
-- [ ] Measure inference time per frame and expose it to the HUD
-- [ ] Draw the hand skeleton on a mirrored preview overlay
+- [x] `HandTracker` wrapping MediaPipe `HandLandmarker` (VIDEO mode, 2 hands, GPU delegate with CPU fallback)
+- [x] Camera permission flow, with clear errors for denied access, no camera, or an insecure context
+- [x] Measure inference time per frame and expose it to the HUD
+- [x] Draw the hand skeleton on a mirrored preview overlay
 
 ### 1c. Scene (`apps/web/src/scene`)
 
-- [ ] Renderer, camera, resize handling, capped device pixel ratio
-- [ ] Particle sun (additive blending, glow), 8 particle planets, Saturn's ring, dotted orbit rings, starfield
-- [ ] Planets on circular orbits with periods proportional to the real ones (real orbits come in Phase 3)
-- [ ] `explode` parameter (0 = huddled together, 1 = full orbits), animated smoothly
-- [ ] Projected HTML labels; highlight the selected body
-- [ ] Mouse fallback: OrbitControls, explode slider, click-to-select (raycast)
+- [x] Renderer, camera, resize handling, capped device pixel ratio
+- [x] Particle sun (additive blending, glow), 8 particle planets, Saturn's ring, dotted orbit rings, starfield
+- [x] Planets on circular orbits with periods proportional to the real ones (real orbits come in Phase 3)
+- [x] `explode` parameter (0 = huddled together, 1 = full orbits), animated smoothly
+- [x] Projected HTML labels; highlight the selected body
+- [x] Mouse fallback: OrbitControls, explode slider, click-to-select (raycast)
 
 ### 1d. Controller + UI
 
-- [ ] Gesture mapping: open hand → explode follows openness; fist → assemble; hand roll / horizontal position → rotate; point → select the body nearest the fingertip; two hands → zoom
-- [ ] HUD: gesture chip, openness bar, explode bar, FPS, tracking ms
-- [ ] Info card with facts for the selected body
+- [x] Gesture mapping: open hand → explode follows openness; fist → assemble; hand roll / horizontal position → rotate; point → select the body nearest the fingertip; two hands → zoom
+- [x] HUD: gesture chip, openness bar, explode bar, FPS, tracking ms
+- [x] Info card with facts for the selected body
 - [ ] Intro screen: "Start camera" / "Use mouse"; keyboard shortcuts (1–9 select a planet, Space pause, R reset)
 
 **DoD:** deployed; works in Chrome and Edge on a laptop webcam; mouse fallback works without a camera; the gesture engine has ≥ 90% test coverage; CI is green.
@@ -201,7 +201,7 @@ palmorrery/
 - [x] Move `HandLandmarker` into a **Web Worker** (send `ImageBitmap` frames as transferables) so the render loop never waits on ML
 - [x] Frame dropping: never queue more than one frame for inference
 - [x] GPU particles: move particle motion into custom vertex shaders (`ShaderMaterial`) and update only uniforms per frame
-- [ ] Adaptive quality: lower particle count and DPR when FPS < 50 for 2 s
+- [x] Adaptive quality: lower the resolution in steps when FPS < 45 for 2 s, undo a step that doesn't help
 - [x] Performance HUD: FPS, frame time p50/p95, inference ms, end-to-end camera→motion latency (`?bench` for a 10 s report)
 - [x] Budgets enforced in CI: start-up JS and CSS (gzip) < 250 KB, lazy chunks < 200 KB; Lighthouse accessibility 100, best practices and SEO ≥ 95, performance ≥ 90 with a GPU (CI has none, so its bar is set for software rendering)
 - [x] Self-host the MediaPipe WASM and model, loaded only when the camera starts
@@ -248,8 +248,8 @@ palmorrery/
 ## Phase 7 — Content & experience (1 week, can run in parallel)
 
 - [ ] Scenes: Solar System, Sun interior layers, Earth interior layers, Milky Way (spiral particle galaxy). Peace sign or ←/→ switches scenes, with a cross-fade (particles morph between shapes)
-- [ ] Exploded-view inspection for layered bodies (core → mantle → crust)
-- [ ] Guided tour: a scripted camera path with captions (press `T`)
+- [x] Exploded-view inspection for layered bodies (core → mantle → crust)
+- [x] Guided tour: a scripted camera path with captions (press `T`)
 - [ ] Sound: Web Audio ambient drone; planets "sing" at pitches derived from their orbital periods (sonification); `M` toggles music
 - [ ] Facts content kept in `content/*.json`, separate from code
 
@@ -260,8 +260,8 @@ palmorrery/
 - [x] Accessibility: every action has a keyboard path; ARIA live region announces selections; `prefers-reduced-motion`; WCAG 2.1 AA checked with axe in Playwright
 - [ ] i18n: English, French, Arabic (RTL layout), using a tiny typed dictionary
 - [x] PWA: installable, offline after first load (service worker caches the model the first time the camera starts)
-- [ ] Mobile: touch gestures plus front camera; responsive HUD
-- [ ] Privacy page: what runs where, and that no video is uploaded
+- [x] Mobile: touch gestures plus front camera; responsive HUD
+- [x] Privacy page: what runs where, and that no video is uploaded
 - [x] Security headers: CSP (`_headers` file), `Permissions-Policy: camera=(self)`, tested in the browser
 - [ ] Error tracking with Sentry free tier (optional), with no PII
 
@@ -271,9 +271,9 @@ palmorrery/
 
 Recruiters spend about 30 seconds on a repo. This phase is about those 30 seconds.
 
-- [ ] **README:** hero GIF in the first screen, live demo link, one-paragraph pitch, feature list, architecture diagram, performance table, "How it works", "Design decisions", and running it locally in 3 commands
-- [ ] `docs/architecture.md` + Excalidraw diagram
-- [ ] 3–5 ADRs: "Why rule-based before ML", "Worker vs main thread", "Durable Objects vs Node server", "k-NN vs MLP", "Visual distance compression"
+- [x] **README:** hero GIF in the first screen, live demo link, one-paragraph pitch, feature list, architecture diagram, performance table, "How it works", "Design decisions", and running it locally in 3 commands
+- [x] `docs/architecture.md` with diagrams (Mermaid, so they live in the repository)
+- [x] ADRs in `docs/decisions`: rules before ML, worker tracking, k-NN and the neural network, WebRTC classroom, squeezed distances
 - [x] Publish `@palmorrery/gesture-engine` on npm with its own README and example (0.1.0, 9 Dec 2026)
 - [ ] 60–90 s demo video (OBS) on YouTube/LinkedIn
 - [ ] Write-up on dev.to or LinkedIn: "How I built a gesture-controlled orrery in the browser"

@@ -104,7 +104,7 @@ export class Stage {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setClearColor(0x000000, 0);
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 3000);
@@ -146,7 +146,7 @@ export class Stage {
       const entry = this.entries[index];
       if (!entry) throw new Error('No model');
       m = entry.build();
-      const pr = Math.min(window.devicePixelRatio, 2);
+      const pr = this.pixelRatio;
       for (const mat of m.materials)
         if (mat.uniforms.uPixelRatio) mat.uniforms.uPixelRatio.value = pr;
       this.built[index] = m;
@@ -319,7 +319,7 @@ export class Stage {
     );
     const material = cloud.material as THREE.ShaderMaterial;
     const pr = material.uniforms.uPixelRatio;
-    if (pr) pr.value = Math.min(window.devicePixelRatio, 2);
+    if (pr) pr.value = this.pixelRatio;
     this.stressMaterials.push(material);
     this.pivot.add(cloud);
   }
@@ -527,11 +527,24 @@ export class Stage {
 
   // ---- Frame --------------------------------------------------------------
 
+  /** Share of full resolution to draw at (see perf/Quality): lower on slow devices. */
+  private quality = 1;
+
+  private get pixelRatio(): number {
+    return Math.min(window.devicePixelRatio, 2) * this.quality;
+  }
+
+  setQuality(scale: number): void {
+    this.quality = scale;
+    this.resize();
+  }
+
   resize(): void {
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
-    const pr = Math.min(window.devicePixelRatio, 2);
+    const pr = this.pixelRatio;
     const all = [
       ...this.built.flatMap((m) => m?.materials ?? []),
       this.starfield.material as THREE.ShaderMaterial,

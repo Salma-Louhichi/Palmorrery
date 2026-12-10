@@ -32,6 +32,7 @@ import { loadTraining } from './training/store';
 import type { ActionId } from './training/Trainer';
 import type { TrainerPanel } from './training/TrainerPanel';
 import type { ClassroomPanel } from './multiplayer/ClassroomPanel';
+import { AdaptiveQuality } from './perf/Quality';
 import { RollingStats } from './perf/Stats';
 import { benchRow, perfLine, type BenchReport, type TrackingPerf } from './perf/report';
 
@@ -122,16 +123,28 @@ const models: ModelEntry[] = [
 ];
 hud.setModels(models, (i) => stage.setModel(i));
 
-const stage: Stage = new Stage($('scene'), $('labels'), models, {
-  onSelect(part) {
-    hud.showPart(part, tracker !== null);
-  },
-  onModelChange(model, index) {
-    tour?.stop();
-    hud.setModel(model, index);
-    recitation.setModel(model.id);
-  },
-});
+const createStage = () =>
+  new Stage($('scene'), $('labels'), models, {
+    onSelect(part) {
+      hud.showPart(part, tracker !== null);
+    },
+    onModelChange(model, index) {
+      tour?.stop();
+      hud.setModel(model, index);
+      recitation.setModel(model.id);
+    },
+  });
+
+/** The scene needs WebGL. Without it, say so plainly instead of leaving dead buttons. */
+const stage: Stage = (() => {
+  try {
+    return createStage();
+  } catch (err) {
+    $('unsupported').hidden = false;
+    $('intro-main').hidden = true;
+    throw err;
+  }
+})();
 tour = new Tour(stage, (active, step, total) => hud.setTour(active, step, total));
 stage.reducedMotion = reducedMotionQuery.matches;
 reducedMotionQuery.addEventListener('change', (e) => {
@@ -270,9 +283,38 @@ const intro = $('intro');
 const startCamera = $<HTMLButtonElement>('start-camera');
 const introError = $('intro-error');
 
-startCamera.addEventListener('click', async () => {
-  startCamera.disabled = true;
-  startCamera.textContent = 'Loading hand tracking…';
+const cameraToggle = $<HTMLButtonElement>('camera-toggle');
+const helpGestures = $<HTMLDetailsElement>('help-gestures');
+const helpPointer = $<HTMLDetailsElement>('help-pointer');
+
+/** Opens the help for the way the visitor is steering now, and closes the other. */
+const showHelp = (way: 'hand' | 'pointer') => {
+  helpGestures.open = way === 'hand';
+  helpPointer.open = way === 'pointer';
+};
+
+/** Every camera button on the page (intro, view controls) shows the same state. */
+const showCameraState = (state: 'off' | 'starting' | 'on') => {
+  startCamera.disabled = state !== 'off';
+  startCamera.textContent = state === 'starting' ? 'Loading hand tracking…' : 'Start camera';
+  cameraToggle.disabled = state === 'starting';
+  cameraToggle.classList.toggle('busy', state === 'starting');
+  cameraToggle.setAttribute('aria-pressed', String(state === 'on'));
+  const label =
+    state === 'on'
+      ? 'Turn off the camera'
+      : state === 'starting'
+        ? 'Starting the camera…'
+        : 'Use the camera';
+  cameraToggle.setAttribute('aria-label', label);
+  cameraToggle.title = label;
+  document.body.classList.toggle('camera-on', state === 'on');
+};
+
+/** Starts steering by hand, from the intro, the view controls or the gesture trainer. */
+async function turnOnCamera(): Promise<void> {
+  if (tracker || cameraToggle.disabled) return;
+  showCameraState('starting');
   introError.hidden = true;
   try {
     // Loaded on demand so mouse-only visitors never download MediaPipe.
@@ -282,26 +324,65 @@ startCamera.addEventListener('click', async () => {
       video,
       params.get('tracking') === 'main' ? 'main' : 'worker',
     );
+    tracker.onLost = () => {
+      turnOffCamera();
+      hud.showNotice('The camera stopped. You can keep exploring, or turn it on again.');
+    };
     video.hidden = false;
     intro.hidden = true;
-    document.body.classList.add('camera-on');
+    showCameraState('on');
+    showHelp('hand');
     if (params.has('bench')) runBench();
     hud.showPart(stage.part(stage.selected), true);
   } catch (err) {
     console.error(err);
-    introError.textContent =
+    const message =
       err instanceof Error && err.name === 'CameraError'
         ? err.message
         : 'Hand tracking could not be loaded. Check your connection and try again.';
-    introError.hidden = false;
-    startCamera.disabled = false;
-    startCamera.textContent = 'Try again';
+    showCameraState('off');
+    // In the intro's card if it is still up, otherwise where the visitor is looking.
+    if (intro.hidden) hud.showNotice(message);
+    else {
+      introError.textContent = message;
+      introError.hidden = false;
+      startCamera.textContent = 'Try again';
+    }
   }
-});
+}
+
+/** Back to the mouse: the camera and its light go off, and nothing is left half-grabbed. */
+function turnOffCamera(): void {
+  if (!tracker) return;
+  tracker.stop();
+  tracker = null;
+  gestureState = null;
+  engine.update([], performance.now());
+  controller.update(null, 0, (p) => p);
+  handOverlay.clear();
+  handPointer = null;
+  hud.setCursor('hidden', 0, 0);
+  hud.setGesture('none');
+  hud.setOpenness(0);
+  video.hidden = true;
+  showCameraState('off');
+  showHelp('pointer');
+  hud.showPart(stage.part(stage.selected), false);
+}
+
+startCamera.addEventListener('click', () => void turnOnCamera());
+cameraToggle.addEventListener('click', () => (tracker ? turnOffCamera() : void turnOnCamera()));
 
 const startMouse = $<HTMLButtonElement>('start-mouse');
 if (matchMedia('(pointer: coarse)').matches) startMouse.textContent = 'Explore by touch';
-startMouse.addEventListener('click', () => (intro.hidden = true));
+startMouse.addEventListener('click', () => {
+  intro.hidden = true;
+  showHelp('pointer');
+});
+
+const privacy = $<HTMLDialogElement>('privacy');
+for (const b of document.querySelectorAll('[data-privacy]'))
+  b.addEventListener('click', () => privacy.showModal());
 
 // Phones stack the readout sheet on top of the bottom bar, whose height changes with what it
 // shows (the time controls only appear for the Solar System).
@@ -314,7 +395,10 @@ if (bottomBar) {
 
 // Deep links: `?mode=mouse` skips the intro, `?model=1..4` opens a model, `?explode=0..1`.
 const params = new URLSearchParams(location.search);
-if (params.get('mode') === 'mouse') intro.hidden = true;
+if (params.get('mode') === 'mouse') {
+  intro.hidden = true;
+  showHelp('pointer');
+}
 const modelParam = Number(params.get('model'));
 if (Number.isInteger(modelParam) && modelParam >= 1) stage.setModel(modelParam - 1);
 const explodeParam = params.get('explode');
@@ -329,8 +413,7 @@ if (params.has('record')) {
 // ---- Gestures the visitor teaches the app ----------------------------------
 
 const custom = new CustomGestures();
-const savedTraining = loadTraining();
-void savedTraining.then((t) => custom.use(t));
+void loadTraining().then((t) => custom.use(t));
 let trainer: TrainerPanel | null = null;
 
 const runAction = (action: ActionId) => {
@@ -358,12 +441,14 @@ const openTrainer = async () => {
   if (trainer) return;
   const [{ TrainerPanel }, saved] = await Promise.all([
     import('./training/TrainerPanel'),
-    savedTraining,
+    // Read again each time: it changes whenever a gesture is saved or deleted.
+    loadTraining(),
   ]);
+  if (trainer) return;
   trainer = new TrainerPanel(custom, saved, {
     video,
     hasCamera: () => tracker !== null,
-    startCamera: () => startCamera.click(),
+    startCamera: () => void turnOnCamera(),
     onClose: () => (trainer = null),
   });
 };
@@ -466,7 +551,7 @@ const ROTATE_STEP = 0.18;
 
 addEventListener('keydown', (e) => {
   const t = e.target;
-  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement) return;
+  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || privacy.open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const n = Number(e.key);
   if (Number.isInteger(n) && n >= 1 && n <= stage.modelCount) {
@@ -551,6 +636,15 @@ addEventListener('resize', () => {
 // ---- Frame loop -----------------------------------------------------------
 
 let last = performance.now();
+// Not while measuring (`?bench`, `?stress=`): those ask what full quality costs.
+const quality =
+  params.has('bench') || params.has('stress')
+    ? null
+    : new AdaptiveQuality((scale) => stage.setQuality(scale));
+// Loading, and coming back to the tab, are slow for a moment on any device.
+quality?.pause(8);
+addEventListener('visibilitychange', () => quality?.pause(4));
+
 let fpsFrames = 0;
 let fpsSince = last;
 let fps = 0;
@@ -663,6 +757,7 @@ function frame(now: number): void {
     fps = (fpsFrames * 1000) / (now - fpsSince);
     fpsFrames = 0;
     fpsSince = now;
+    if (!document.hidden) quality?.sample(fps);
     hud.setPerf(perfLine(fps, frameMs.summary(), trackingPerf()));
   }
 

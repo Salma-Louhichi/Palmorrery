@@ -58,7 +58,7 @@ To reproduce, run `npx vitest run packages/gesture-engine/test/replay.test.ts`. 
 
 ## Rendering and hand-tracking speed
 
-Measured on 9 December 2026 with `?bench`: 3 s of warm-up after the camera starts, then 10 s of measuring. Setup: an Apple M1 MacBook, Chrome 158 headless on the Metal GPU, Chrome's fake 640×480 camera, and a 1440×900 window at 2× pixel density. Frame times are between animation frames. Inference is the model's time per camera frame. Camera→scene runs from the moment the browser says a camera frame was captured (`requestVideoFrameCallback`) to the frame loop that hands its result to the scene; that frame is drawn right after.
+Measured on 9 December 2026 with `?bench`: 3 s of warm-up after the camera starts, then 10 s of measuring. Setup: an Apple M1 MacBook, Chrome 158 headless on the Metal GPU, Chrome's fake 640×480 camera, and a 1440×900 window at 2× pixel density. The fake camera shows a test pattern, not a hand. Frame times are between animation frames. Inference is the model's time per camera frame. Camera→scene runs from the moment the browser says a camera frame was captured (`requestVideoFrameCallback`) to the frame loop that hands its result to the scene; that frame is drawn right after.
 
 | Scene        | Particles | Tracking         |  fps | Frame p50 / p95 | Inference p50 / p95 | Camera→scene p50 / p95 |
 | ------------ | --------: | ---------------- | ---: | --------------- | ------------------- | ---------------------- |
@@ -73,7 +73,7 @@ Measured on 9 December 2026 with `?bench`: 3 s of warm-up after the camera start
 | ------------ | --------: | --------------- | --: | --------------- | ------------------- | ---------------------- |
 | Solar System |    37,120 | Web Worker, GPU |  60 | 16.7 / 17.6 ms  | 33.1 / 44.8 ms      | 65.1 / 82.7 ms         |
 
-The real camera's frames are larger than the fake camera's 640×480, so inference takes about 33 ms instead of 12, and capture-to-screen about 65 ms instead of 39. The page still draws at 60 fps throughout, because the model runs in the worker: the hand is recognised about 30 times a second while the scene keeps its full frame rate.
+Both inference and latency are higher than with the fake camera. One likely reason: the fake camera shows a test pattern with no hand, so only MediaPipe's palm detector runs, while a visible hand also needs the landmark model. The two runs also differ in other ways (a headed browser, a real camera pipeline), and their effects were not measured separately. **The real-webcam row is the one to quote.** The page still draws at 60 fps, because the model runs in the worker.
 
 What this shows:
 
@@ -130,4 +130,4 @@ Accessibility and best practices are 100 in both. Building every model up front 
 |             547,005 | off             | 47.8 | 16.7 / 33.4 ms  |
 |           1,047,005 | off             | 41.8 | 16.7 / 33.4 ms  |
 
-The page holds 60 fps up to about 450,000 particles, with hand tracking running too, and drops frames from about 550,000. The limit is the GPU drawing overlapping glowing points (fill rate), not JavaScript: the CPU does the same tiny amount of work per frame at every size, because positions never leave the GPU.
+The page holds 60 fps up to about 450,000 particles and drops frames from about 550,000. The row with tracking used the fake camera, with no hand in view: a visible hand costs the GPU more, so the limit while steering by hand may be lower and has not been measured. The CPU does the same small amount of work per frame at every size, because positions never leave the GPU, so the limit is most likely the GPU drawing overlapping glowing points.

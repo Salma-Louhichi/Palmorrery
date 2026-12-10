@@ -165,6 +165,8 @@ export class TrainerPanel {
     const on = this.hooks.hasCamera();
     if (on !== this.cameraWasOn) {
       this.cameraWasOn = on;
+      this.capture = null;
+      this.lastHands = null;
       this.render();
     }
     this.drawPreview();

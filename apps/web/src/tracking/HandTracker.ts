@@ -81,6 +81,9 @@ export class HandTracker {
   private nextId = 0;
   private inFlight: { id: number; captured: number } | null = null;
   private ready: { hands: HandFrame[]; captured: number } | null = null;
+  private stopped = false;
+  /** Called if the camera goes away by itself (unplugged, or permission taken back). */
+  onLost: (() => void) | null = null;
 
   private constructor(
     readonly video: HTMLVideoElement,
@@ -93,6 +96,12 @@ export class HandTracker {
     } | null = null,
   ) {
     this.watchFrames();
+    const stream = video.srcObject;
+    if (stream instanceof MediaStream) {
+      // `ended` fires only when the camera stops by itself, not on our own stop().
+      for (const t of stream.getTracks())
+        t.addEventListener('ended', () => !this.stopped && this.onLost?.());
+    }
     worker?.addEventListener('message', (e: MessageEvent<FromWorker>) => this.onWorker(e.data));
   }
 
@@ -111,6 +120,21 @@ export class HandTracker {
     } catch (err) {
       throw new CameraError(describeCameraError(err));
     }
+    try {
+      return await HandTracker.start(video, stream, mode);
+    } catch (err) {
+      // Never leave the camera (and its light) on when hand tracking could not start.
+      stream.getTracks().forEach((t) => t.stop());
+      video.srcObject = null;
+      throw err;
+    }
+  }
+
+  private static async start(
+    video: HTMLVideoElement,
+    stream: MediaStream,
+    mode: TrackingMode,
+  ): Promise<HandTracker> {
     video.srcObject = stream;
     await video.play();
 
@@ -136,6 +160,8 @@ export class HandTracker {
     const video = this.video;
     if (!('requestVideoFrameCallback' in video)) return;
     const onFrame: VideoFrameRequestCallback = (now, meta) => {
+      // The video element outlives this tracker when the camera is turned off and on again.
+      if (this.stopped) return;
       this.captureTime = meta.captureTime ?? now;
       // Send the frame to the worker the moment it arrives, not at the next animation frame.
       this.sendToWorker();
@@ -211,9 +237,12 @@ export class HandTracker {
     }
   }
 
+  /** Turns the camera off and frees the model. A new tracker can use the same video after. */
   stop(): void {
+    this.stopped = true;
     const stream = this.video.srcObject;
     if (stream instanceof MediaStream) stream.getTracks().forEach((t) => t.stop());
+    this.video.srcObject = null;
     this.local?.landmarker.close();
     this.worker?.terminate();
   }

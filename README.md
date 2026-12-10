@@ -42,19 +42,19 @@ The date under the Solar System can be changed four ways: the **date picker**, *
 
 ### Teach your own gestures
 
-**Teach a gesture…** (under the gesture list, or `?train`) lets anyone add gestures:
+**Teach a gesture…** (under the gesture list, or `?train`) lets anyone add a sign in about 20 seconds:
 
-1. Name the gesture and choose what it does: next or previous model, play or pause, back to today, labels, tour, reset view, or recitation.
-2. Show it to the camera for 3 seconds (about 90 frames).
-3. Record 3 seconds of your hand doing other things, so the app learns what _isn't_ a gesture.
-4. Press **Train**.
+1. **Pick what it does** from picture cards: next or previous model, play or pause, back to today, labels, tour, reset view, or recitation.
+2. **Show your sign.** The panel shows your camera with the hand's skeleton on it, counts down, and fills a ring while it records for 3 seconds.
+3. **Do anything else** for 3 seconds, so the app learns what _isn't_ the sign.
+4. **Try it** live before saving: a bar fills when the app recognises it, and a warning appears if it looks like one of the app's own signs.
 
-Two models train side by side on 80 % of each gesture's frames. The panel shows their accuracy on the other 20 % and a confusion matrix. The two models are:
+Two models train side by side on 80 % of each gesture's frames and are tested on the other 20 %; the better one is picked, and the comparison and confusion matrix are one tap away:
 
 - a **k-nearest-neighbours** classifier, which is ready at once;
 - a small **neural network** in TensorFlow.js (78 → 64 → 32 → classes), which trains in a few seconds and is downloaded only when this panel trains it.
 
-Pick one and save. Saved gestures fire their action after being held for 0.4 s, and they are kept in IndexedDB, in this browser only. Export and import them as JSON.
+Saved gestures fire their action after being held for 0.4 s, and they are kept in IndexedDB, in this browser only. Export and import them as JSON.
 
 Each hand becomes 78 numbers that ignore position, size and rotation: every landmark in the hand's own frame, finger extension, fingertip spacing, and which way the hand points on screen (so thumbs-up and thumbs-down differ). Tested on the four real sessions (trained on three, tested on the fourth), the learned models match the hand-tuned rules: **k-NN 92.6 %, neural network 92.4 %, rules 92.3 %** ([benchmarks](docs/benchmarks.md#learned-gestures)).
 
@@ -82,6 +82,8 @@ Each hand becomes 78 numbers that ignore position, size and rotation: every land
 | One finger / two fingers (touch screens) | Move / zoom and rotate                   |
 | Click a part                             | Pull it out (click again to put it back) |
 | `+` `−` and the compass button           | Zoom and reset the view                  |
+
+The camera button under the zoom controls switches between mouse and hand at any time, and the help in the panel follows.
 
 Keys: `1`–`4` jump to a model, `N` back to today, arrows pan (`Shift` + arrows rotate), `+` `−` zoom, `T` guided tour, `M` recitation, `C` captions, `Space` pause time, `L` labels, `R` reset view, `Esc` put everything back. Deep links: `?mode=mouse&model=4&explode=1`.
 
@@ -136,6 +138,8 @@ Each gesture in the panel is acted out by a small animated gold hand. The hand i
   The **Moon** uses the main 52 terms of Meeus's lunar theory (ELP-2000/82) with ΔT, rotated to the same J2000 frame. **Eclipses** are found from those positions alone: at every new and full moon, the finder looks at how close the Sun and Moon (or the Moon and Earth's shadow) pass, compared with their apparent sizes and the Moon's parallax. See [Moon and eclipse accuracy](#moon-and-eclipse-accuracy).
 - **`apps/web`**: the Vite app. Landmarks are mapped through the same `object-fit: cover` transform as the mirrored video, so the drawn skeleton and the cursor sit exactly on your real hand. Pull-out works by casting a ray from the camera through your pinch point and moving the part along it. MediaPipe is **lazy-loaded** only when the camera starts, and its WASM and model are **self-hosted**, so the site makes no third-party requests unless you turn on the recitation.
 
+More on how the parts fit together in [docs/architecture.md](docs/architecture.md), and why they were chosen in [docs/decisions](docs/decisions).
+
 ### Performance
 
 On an Apple M1 MacBook Air in Chrome, with its real webcam (details and method in [benchmarks](docs/benchmarks.md#rendering-and-hand-tracking-speed)):
@@ -146,9 +150,10 @@ On an Apple M1 MacBook Air in Chrome, with its real webcam (details and method i
 | Frame rate while tracking a hand                            | 60 fps, frame p95 17.6 ms |
 | Hand-tracking inference, in a Web Worker on the GPU         |     33 ms p50 (45 ms p95) |
 | Most particles at a steady 60 fps (`?stress=`)              |                   447,000 |
-| … with hand tracking running at the same time               |                   447,000 |
 | Lighthouse (mobile): performance, a11y, best practices, SEO |      95 · 100 · 100 · 100 |
 | JS and CSS to start, gzipped (budget 250 KB)                |                    174 KB |
+
+On slow devices the scene is drawn at a lower resolution, one step at a time, until it is smooth; a step that doesn't help is undone.
 
 Hand tracking runs in a **Web Worker**: the page sends each camera frame as an `ImageBitmap` the moment it arrives, the worker runs MediaPipe on its own GPU context, and frames that arrive while it is busy are dropped rather than queued. If the worker can't start, it falls back to the main thread (`?tracking=main` forces that, for comparison). The live readout under the gesture panel shows fps, frame time, inference and camera-to-scene latency; `?bench` measures for 10 s and prints a report.
 
@@ -176,7 +181,7 @@ That is at worst about 0.17° on the sky, on the same order as the errors JPL pu
 
 ## Design decisions
 
-- **Rules, not a neural network, for the built-in gestures.** Six gestures are separable by finger angles that don't depend on hand size, position or rotation. Rules need no training data, can be explained one line at a time and are unit-tested pose by pose. Machine learning is kept for gestures people train themselves.
+- **Rules, not a neural network, for the built-in gestures.** The five hand shapes are separable by finger angles that don't depend on hand size, position or rotation. Rules need no training data, can be explained one line at a time and are unit-tested pose by pose. Machine learning is kept for gestures people train themselves.
 - **A One Euro filter for smoothing.** A moving average lags when the hand moves; a Kalman filter needs a motion model and tuning. The One Euro filter adapts its cutoff to speed, so it is steady when still and quick when moving, with two parameters.
 - **The gesture engine knows nothing about the browser.** It takes landmark arrays and returns states. That makes every part of it testable in Node, lets recorded sessions replay through it in CI, and makes it publishable on its own.
 - **Recordings store landmarks, never video.** 63 numbers per hand per frame: private, small enough to commit, and replayed exactly the same way every run.

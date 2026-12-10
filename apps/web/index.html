@@ -12,6 +12,23 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <title>Palmorrery: the solar system in the palm of your hand</title>
+    <!-- The card shown when the link is shared. These need full addresses. -->
+    <link rel="canonical" href="https://salma-louhichi.github.io/Palmorrery/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://salma-louhichi.github.io/Palmorrery/" />
+    <meta property="og:title" content="Palmorrery: the solar system in the palm of your hand" />
+    <meta
+      property="og:description"
+      content="Explore the planets with your hand and a webcam: real NASA positions, eclipses, and gestures you teach it yourself."
+    />
+    <meta property="og:image" content="https://salma-louhichi.github.io/Palmorrery/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The planets circling the Sun, drawn in glowing particles"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <!--
       Shown before any CSS or JS: a dark page, with the content hidden until the styles and
       fonts are ready (main.ts adds .ready), so the unstyled page never flashes.
@@ -123,7 +140,7 @@
 
       <section class="info" id="info" aria-live="polite"></section>
 
-      <details class="help" open>
+      <details class="help" id="help-gestures" open>
         <summary>Gestures</summary>
         <ul class="gestures">
           <li>
@@ -162,9 +179,17 @@
         <button class="text-btn teach-btn" id="teach" type="button">Teach a gesture…</button>
       </details>
 
-      <details class="help">
-        <summary>Mouse and keys</summary>
-        <ul class="legend">
+      <details class="help" id="help-pointer">
+        <summary>
+          <span class="for-mouse">Mouse and keys</span><span class="for-touch">Touch</span>
+        </summary>
+        <ul class="legend for-touch">
+          <li><b>Drag</b><span>move the view</span></li>
+          <li><b>Two fingers</b><span>zoom and turn</span></li>
+          <li><b>Tap a part</b><span>pull it out</span></li>
+          <li><b>Tap it again</b><span>put it back</span></li>
+        </ul>
+        <ul class="legend for-mouse">
           <li><b>Drag</b><span>move the view</span></li>
           <li><b>Right-drag, Ctrl + drag</b><span>rotate and tilt</span></li>
           <li><b>Wheel, pinch, double-click</b><span>zoom</span></li>
@@ -179,6 +204,7 @@
         </ul>
       </details>
 
+      <button class="link-btn" data-privacy type="button">Privacy</button>
       <footer class="perf" id="perf">— fps</footer>
     </aside>
 
@@ -243,6 +269,12 @@
             <path class="needle-s" d="M8 14 6 8h4z" />
           </svg>
         </button>
+        <!-- Switch between the mouse and the hand at any time. -->
+        <button type="button" id="camera-toggle" aria-pressed="false" aria-label="Use the camera">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.5 4.5h8.5v7H1.5zM10 7.3l4.5-2.3v6L10 8.7" />
+          </svg>
+        </button>
       </div>
     </footer>
 
@@ -261,17 +293,54 @@
       <div class="intro-card">
         <p class="overline">A gesture-controlled orrery</p>
         <h2>Palm<em>orrery</em></h2>
-        <p class="lede">
-          Explore the solar system, the Milky Way, the Earth and the Sun with your hand. Your video
-          stays in your browser. You need a webcam and good light.
-        </p>
-        <div class="intro-actions">
-          <button class="primary" id="start-camera" type="button">Start camera</button>
-          <button class="secondary" id="start-mouse" type="button">Use mouse and keyboard</button>
+        <div id="intro-main">
+          <p class="lede">
+            Explore the solar system, the Milky Way, the Earth and the Sun with your hand. Your
+            video stays in your browser. You need a webcam and good light.
+          </p>
+          <div class="intro-actions">
+            <button class="primary" id="start-camera" type="button">Start camera</button>
+            <button class="secondary" id="start-mouse" type="button">Use mouse and keyboard</button>
+          </div>
+          <p class="intro-error" id="intro-error" role="alert" hidden></p>
+          <button class="link-btn" data-privacy type="button">What happens to my video?</button>
         </div>
-        <p class="intro-error" id="intro-error" role="alert" hidden></p>
+        <p class="lede" id="unsupported" role="alert" hidden>
+          This browser can’t draw the 3D scene: WebGL is off or not available. Try a recent Chrome,
+          Edge, Firefox or Safari, or turn on “hardware acceleration” in the browser’s settings.
+        </p>
       </div>
     </div>
+
+    <dialog class="privacy" id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy</h2>
+      <p>
+        <b>Your video never leaves this device.</b> Your hand is found inside your browser. No
+        picture or video is sent, saved or recorded.
+      </p>
+      <ul>
+        <li>
+          <b>Gestures you teach</b> are kept in this browser as hand positions, not pictures. Delete
+          them any time in “Teach a gesture”.
+        </li>
+        <li>
+          <b>No account, no ads, no tracking.</b> Your caption language and camera angles are
+          remembered in this browser only. The site is hosted by GitHub, which sees your IP address,
+          as any web host does.
+        </li>
+        <li>
+          <b>Recitation</b> is off until you turn it on. Then the verses and audio come from
+          alquran.cloud and islamic.network.
+        </li>
+        <li>
+          <b>Classroom</b> shares the 3D view, your pointer and your name, never your camera. It
+          connects browsers directly, so the people in a class can technically see each other’s IP
+          address. PeerJS and Google servers help them find each other, and PeerJS may relay the
+          encrypted data.
+        </li>
+      </ul>
+      <form method="dialog"><button class="primary">Got it</button></form>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
