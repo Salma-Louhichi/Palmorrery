@@ -32,13 +32,20 @@ export interface TrainOptions {
   onEpoch?: (epoch: number, loss: number) => void;
 }
 
-function build(inputs: number, classes: number): tfl.Sequential {
+/** `seed` fixes the starting weights and the dropout, so training can be repeated exactly. */
+function build(inputs: number, classes: number, seed = 1): tfl.Sequential {
+  const init = (n: number) => tfl.initializers.glorotUniform({ seed: seed * 10 + n });
   const model = tfl.sequential({
     layers: [
-      tfl.layers.dense({ inputShape: [inputs], units: 64, activation: 'relu' }),
-      tfl.layers.dropout({ rate: 0.2 }),
-      tfl.layers.dense({ units: 32, activation: 'relu' }),
-      tfl.layers.dense({ units: classes, activation: 'softmax' }),
+      tfl.layers.dense({
+        inputShape: [inputs],
+        units: 64,
+        activation: 'relu',
+        kernelInitializer: init(1),
+      }),
+      tfl.layers.dropout({ rate: 0.2, seed }),
+      tfl.layers.dense({ units: 32, activation: 'relu', kernelInitializer: init(2) }),
+      tfl.layers.dense({ units: classes, activation: 'softmax', kernelInitializer: init(3) }),
     ],
   });
   model.compile({
@@ -84,7 +91,12 @@ export class MlpClassifier {
     for (const v of raw) v.forEach((x, i) => (std[i]! += (x - mean[i]!) ** 2 / raw.length));
     for (let i = 0; i < FEATURE_SIZE; i++) std[i] = Math.sqrt(std[i]!) || 1;
 
-    tf.util.shuffleCombo(raw, all);
+    // Shuffled with the seed too. (TensorFlow's own shuffling can't be seeded, so it is off.)
+    for (let i = raw.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [raw[i], raw[j]] = [raw[j]!, raw[i]!];
+      [all[i], all[j]] = [all[j]!, all[i]!];
+    }
     const xs = tf.tensor2d(raw.map((v) => Array.from(v, (x, i) => (x - mean[i]!) / std[i]!)));
     const ys = tf.oneHot(
       tf.tensor1d(
@@ -93,10 +105,11 @@ export class MlpClassifier {
       ),
       labels.length,
     );
-    const model = build(FEATURE_SIZE, labels.length);
+    const model = build(FEATURE_SIZE, labels.length, seed);
     await model.fit(xs, ys, {
       epochs,
       batchSize: 32,
+      shuffle: false,
       verbose: 0,
       callbacks: {
         onEpochEnd: (epoch, logs) => onEpoch?.(epoch + 1, Number(logs?.loss ?? NaN)),
