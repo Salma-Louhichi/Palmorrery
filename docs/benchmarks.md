@@ -89,10 +89,10 @@ The same four sessions, used to test the gestures people teach the app. Each mod
 
 | Held-out session | Frames |       k-NN | Neural network |      Rules |
 | ---------------- | -----: | ---------: | -------------: | ---------: |
-| 1                |    763 |     80.9 % |         83.1 % |     81.1 % |
-| 2                |    776 |     94.3 % |         92.9 % |     92.5 % |
-| 3                |    803 |     96.8 % |         94.5 % |     96.8 % |
-| 4                |    778 |     98.1 % |         98.7 % |     98.3 % |
+| 1                |    763 |     80.9 % |         80.1 % |     81.1 % |
+| 2                |    776 |     94.3 % |         95.0 % |     92.5 % |
+| 3                |    803 |     96.8 % |         96.0 % |     96.8 % |
+| 4                |    778 |     98.1 % |         98.2 % |     98.3 % |
 | **All**          |  3,120 | **92.6 %** |     **92.4 %** | **92.3 %** |
 
 | Model                                         | Training (about 2,350 frames) | Per prediction |
@@ -101,7 +101,8 @@ The same four sessions, used to test the gestures people teach the app. Each mod
 | Neural network, 40 epochs, 2 augmented copies | 34–37 s (Node, CPU)           |   0.07–0.11 ms |
 
 - **Learned models reach the hand-tuned rules with no tuning.** All three are within half a point overall. Session 1 is the lowest for all three, which agrees with the finding above: its prompts and poses drift apart, so the labels are wrong more often there, not the models.
-- **The neural network's mistakes** (all folds; rows asked, columns predicted, in the order open, fist, point, pinch, peace): mostly fist read as open (59 frames) and pinch read as point (41). Those are the in-between moments: a fist opening, or a pinch letting go.
+- **The neural network depends on its random start; k-NN doesn't.** Training is seeded, so the table can be reproduced exactly (seed 1, the app's default; other seeds were not run at these settings). With a much shorter training (12 epochs, no augmented copies, tested on session 4), 10 of 12 seeds scored 98–99 %, but two fell to 88.3 % and 85.5 %. That is one more reason the trainer compares both methods on held-out frames and prefers k-NN on a tie.
+- **The neural network's mistakes** (from an earlier, unseeded run with the same overall score; all folds; rows asked, columns predicted, in the order open, fist, point, pinch, peace): mostly fist read as open (59 frames) and pinch read as point (41). Those are the in-between moments: a fist opening, or a pinch letting go.
 - **In the browser**, with a typical trainer dataset (300 frames, 3 classes), the k-NN trained in 4 ms and the network in 3.4 s, both at about 0.1 ms per prediction. On WebGL the same network took 8.5 ms per prediction, so it runs on the CPU.
 
 ## Page load (Lighthouse)
