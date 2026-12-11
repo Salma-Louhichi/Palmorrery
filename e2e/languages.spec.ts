@@ -1,7 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
 import { ar } from '../apps/web/src/i18n/ar';
 import { fr } from '../apps/web/src/i18n/fr';
+
+// Changing the language loads the page again, which is slow on CI's software graphics.
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 /** Visible text that is still the English one, though this language has its own. */
 const leftInEnglish = (page: Page, words: Readonly<Record<string, string>>) =>
@@ -60,6 +63,7 @@ test.describe('a French browser', () => {
 });
 
 test('the picker changes the language, keeps the model, and is remembered', async ({ page }) => {
+  test.slow(); // It loads the page four times.
   await page.goto('./');
   await page.locator('.intro').getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
