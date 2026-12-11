@@ -35,6 +35,9 @@ export const ar: Readonly<Record<Message, string>> = {
   'Leave the class or close “Teach a gesture” first, then change the language.':
     'غادر الصف أو أغلق «علّم التطبيق حركة» أولًا، ثم غيّر اللغة.',
 
+  'Country detected: {country}. The app is in the language used there.':
+    'البلد المكتشف: {country}. لذلك يظهر التطبيق بالعربية.',
+
   // ---- Models
   'Interactive 3D model': 'نموذج ثلاثي الأبعاد تفاعلي',
   Models: 'النماذج',

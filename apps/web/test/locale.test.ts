@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CAPTION_LANGUAGES,
+  COUNTRY_LANG,
   countryForLanguageTag,
   countryForTimeZone,
   countryName,
   detectCountry,
   detectedNotice,
+  guessCountry,
   isCaptionLang,
   langForCountry,
 } from '../src/i18n/locale';
@@ -96,4 +98,11 @@ describe('notices', () => {
       expect(detectedNotice(lang as never, 'TN').length).toBeGreaterThan(10);
     }
   });
+});
+
+it('knows a time zone for every French- and Arabic-speaking country on the list', () => {
+  const zones = Intl.supportedValuesOf('timeZone');
+  const reached = new Set(zones.map((z) => guessCountry(z, [])?.code));
+  const wanted = Object.keys(COUNTRY_LANG).filter((c) => /fr|ar/.test(COUNTRY_LANG[c] ?? ''));
+  expect(wanted.filter((c) => !reached.has(c))).toEqual([]);
 });

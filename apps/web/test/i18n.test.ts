@@ -13,16 +13,49 @@ const blanks = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 afterEach(() => loadLanguage('en'));
 
 describe('pickLanguage', () => {
-  it('takes the link, then the earlier choice, then the browser', () => {
-    expect(pickLanguage('?lang=ar', 'fr', ['en-US'])).toBe('ar');
-    expect(pickLanguage('', 'fr', ['ar-TN'])).toBe('fr');
-    expect(pickLanguage('', null, ['de-DE', 'ar-TN', 'fr'])).toBe('ar');
-    expect(pickLanguage('', null, ['FR-ca'])).toBe('fr');
+  const pick = (o: Partial<Parameters<typeof pickLanguage>[0]>) =>
+    pickLanguage({ search: '', stored: null, browser: ['en-US'], timeZone: 'UTC', ...o });
+
+  it('takes the link, then the earlier choice, before any guess', () => {
+    expect(pick({ search: '?lang=ar', stored: 'fr', timeZone: 'Africa/Tunis' }).lang).toBe('ar');
+    expect(pick({ stored: 'en', timeZone: 'Africa/Tunis' })).toEqual({
+      lang: 'en',
+      chosen: true,
+      country: null,
+    });
   });
 
-  it('falls back to English for anything else', () => {
-    expect(pickLanguage('?lang=xx', 'constructor', ['de'])).toBe('en');
-    expect(pickLanguage('', null, [])).toBe('en');
+  it('follows a browser in French or Arabic, wherever it is', () => {
+    expect(pick({ browser: ['FR-ca'], timeZone: 'Asia/Riyadh' })).toEqual({
+      lang: 'fr',
+      chosen: false,
+      country: null,
+    });
+    expect(pick({ browser: ['de-DE', 'ar-TN', 'fr'] }).lang).toBe('ar');
+  });
+
+  it('follows the country when the browser is in another language, and says which', () => {
+    expect(pick({ timeZone: 'Africa/Tunis' })).toEqual({
+      lang: 'fr',
+      chosen: false,
+      country: 'TN',
+    });
+    expect(pick({ timeZone: 'Asia/Riyadh', browser: ['en-US'] }).lang).toBe('ar');
+    expect(pick({ browser: ['en-MA'] }).country).toBe('MA');
+  });
+
+  it('can pretend to be somewhere, whatever was chosen before', () => {
+    expect(pick({ search: '?country=sa', stored: 'fr' })).toMatchObject({
+      lang: 'ar',
+      country: 'SA',
+    });
+    expect(pick({ search: '?country=US', stored: 'fr' }).lang).toBe('en');
+  });
+
+  it('stays in English everywhere else, and in Switzerland', () => {
+    for (const timeZone of ['America/New_York', 'Europe/Berlin', 'Europe/Zurich', undefined])
+      expect(pick({ timeZone })).toEqual({ lang: 'en', chosen: false, country: null });
+    expect(pick({ search: '?lang=xx', stored: 'constructor', browser: [] }).lang).toBe('en');
   });
 });
 

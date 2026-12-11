@@ -91,13 +91,13 @@ Each model remembers where you left the camera (zoom, pan and angle), even after
 
 ### English, French and Arabic
 
-The whole interface speaks **English, French and Arabic**, down to the planet facts and the error messages. It opens in the browser's language; the buttons on the welcome card and in the panel change it, and `?lang=fr` or `?lang=ar` in a link sets it. In Arabic the page is laid out from right to left.
+The whole interface speaks **English, French and Arabic**, down to the planet facts and the error messages. The buttons on the welcome card and in the panel change it, and `?lang=fr` or `?lang=ar` in a link sets it. Until someone chooses, the page uses the browser's language if that is French or Arabic, then the language of the country, guessed from the time zone: Tunisia gives French, Saudi Arabia gives Arabic. When the country decided, a notice says so and offers English. `?country=TN` shows what a visitor there would get. In Arabic the page is laid out from right to left.
 
 ### Quran recitation and captions
 
 Turning on **Quran recitation** plays verses that speak about the model on screen, recited by Mishary Alafasy. For example, it plays _"all [heavenly bodies] in an orbit are swimming"_ (21:33) for the Solar System, _"We are [its] expander"_ (51:47) for the Milky Way, and _"made the sun a burning lamp"_ (71:16) for the Sun. Switching models switches the verses.
 
-**CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. In the French and Arabic interfaces, the captions use that language. Otherwise the translation language is chosen from where the visitor is:
+**CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. The captions use the interface's language if it was chosen, or is French or Arabic. Otherwise the translation language is chosen from where the visitor is:
 
 1. `?country=XX` in the URL, for testing (for example `?country=TN` gives French and `?country=SA` gives Arabic only).
 2. The browser's time zone (Africa/Tunis gives French), then the region in the browser language.

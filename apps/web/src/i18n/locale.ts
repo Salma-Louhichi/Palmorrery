@@ -51,36 +51,73 @@ export function langForCountry(code: string | null | undefined): CaptionLang {
   return (code && COUNTRY_LANG[code.toUpperCase()]) || 'en';
 }
 
-/** A few time zones, enough to guess the country without a lookup service. */
-const TIME_ZONES: Readonly<Record<string, string>> = {
-  'Africa/Tunis': 'TN',
-  'Africa/Algiers': 'DZ',
-  'Africa/Casablanca': 'MA',
-  'Africa/Cairo': 'EG',
-  'Africa/Tripoli': 'LY',
-  'Africa/Dakar': 'SN',
-  'Africa/Abidjan': 'CI',
-  'Asia/Riyadh': 'SA',
-  'Asia/Dubai': 'AE',
-  'Asia/Qatar': 'QA',
-  'Asia/Kuwait': 'KW',
-  'Asia/Baghdad': 'IQ',
-  'Asia/Amman': 'JO',
-  'Asia/Beirut': 'LB',
-  'Asia/Karachi': 'PK',
-  'Asia/Jakarta': 'ID',
-  'Asia/Kuala_Lumpur': 'MY',
-  'Europe/Paris': 'FR',
-  'Europe/Brussels': 'BE',
-  'Europe/Berlin': 'DE',
-  'Europe/Vienna': 'AT',
-  'Europe/Madrid': 'ES',
-  'Europe/Istanbul': 'TR',
-  'Europe/London': 'GB',
-  'America/Mexico_City': 'MX',
-  'America/New_York': 'US',
-  'America/Los_Angeles': 'US',
+/**
+ * Time zones by country, to guess the country without a lookup service: all of them for the
+ * countries whose language the interface speaks (French, Arabic), the main ones elsewhere.
+ */
+const ZONES: Readonly<Record<string, string>> = {
+  // French
+  FR: 'Europe/Paris',
+  BE: 'Europe/Brussels',
+  LU: 'Europe/Luxembourg',
+  MC: 'Europe/Monaco',
+  CH: 'Europe/Zurich',
+  TN: 'Africa/Tunis',
+  DZ: 'Africa/Algiers',
+  MA: 'Africa/Casablanca',
+  MR: 'Africa/Nouakchott',
+  SN: 'Africa/Dakar',
+  CI: 'Africa/Abidjan',
+  ML: 'Africa/Bamako',
+  BF: 'Africa/Ouagadougou',
+  NE: 'Africa/Niamey',
+  TD: 'Africa/Ndjamena',
+  CF: 'Africa/Bangui',
+  CM: 'Africa/Douala',
+  GA: 'Africa/Libreville',
+  CG: 'Africa/Brazzaville',
+  CD: 'Africa/Kinshasa Africa/Lubumbashi',
+  RW: 'Africa/Kigali',
+  BI: 'Africa/Bujumbura',
+  DJ: 'Africa/Djibouti',
+  BJ: 'Africa/Porto-Novo',
+  TG: 'Africa/Lome',
+  GN: 'Africa/Conakry',
+  MG: 'Indian/Antananarivo',
+  KM: 'Indian/Comoro',
+  HT: 'America/Port-au-Prince',
+  // Arabic
+  SA: 'Asia/Riyadh',
+  EG: 'Africa/Cairo',
+  LY: 'Africa/Tripoli',
+  IQ: 'Asia/Baghdad',
+  JO: 'Asia/Amman',
+  KW: 'Asia/Kuwait',
+  OM: 'Asia/Muscat',
+  QA: 'Asia/Qatar',
+  YE: 'Asia/Aden',
+  BH: 'Asia/Bahrain',
+  LB: 'Asia/Beirut',
+  SY: 'Asia/Damascus',
+  SD: 'Africa/Khartoum',
+  AE: 'Asia/Dubai',
+  PS: 'Asia/Gaza Asia/Hebron',
+  // The other caption languages, and English
+  PK: 'Asia/Karachi',
+  ID: 'Asia/Jakarta',
+  MY: 'Asia/Kuala_Lumpur',
+  DE: 'Europe/Berlin',
+  AT: 'Europe/Vienna',
+  ES: 'Europe/Madrid',
+  TR: 'Europe/Istanbul',
+  MX: 'America/Mexico_City',
+  GB: 'Europe/London',
+  US: 'America/New_York America/Chicago America/Denver America/Los_Angeles',
 };
+
+const TIME_ZONES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(ZONES).flatMap(([code, zones]) => zones.split(' ').map((z) => [z, code])),
+);
 
 export const countryForTimeZone = (tz: string | undefined): string | null =>
   (tz && TIME_ZONES[tz]) || null;
@@ -95,6 +132,26 @@ const isCountryCode = (v: unknown): v is string => typeof v === 'string' && /^[A
 
 export type CountrySource = 'override' | 'network' | 'timezone' | 'browser';
 
+/** `?country=TN` in the address, to see the page as a visitor from there would. */
+export function countryInLink(search: string): string | null {
+  const code = new URLSearchParams(search).get('country')?.toUpperCase();
+  return isCountryCode(code) ? code : null;
+}
+
+/** The country from the browser's own hints, at once and without any network. */
+export function guessCountry(
+  timeZone: string | undefined,
+  languages: readonly string[],
+): { code: string; source: CountrySource } | null {
+  const tz = countryForTimeZone(timeZone);
+  if (tz) return { code: tz, source: 'timezone' };
+  for (const tag of languages) {
+    const code = countryForLanguageTag(tag);
+    if (code) return { code, source: 'browser' };
+  }
+  return null;
+}
+
 export interface DetectOptions {
   search: string;
   fetchGeo: () => Promise<unknown>;
@@ -106,8 +163,8 @@ export interface DetectOptions {
 export async function detectCountry(
   o: DetectOptions,
 ): Promise<{ code: string; source: CountrySource } | null> {
-  const override = new URLSearchParams(o.search).get('country')?.toUpperCase();
-  if (isCountryCode(override)) return { code: override, source: 'override' };
+  const override = countryInLink(o.search);
+  if (override) return { code: override, source: 'override' };
 
   try {
     const geo = (await o.fetchGeo()) as { country?: unknown } | null;
@@ -117,14 +174,7 @@ export async function detectCountry(
     // No lookup service, or offline: fall through to the browser's hints.
   }
 
-  const tz = countryForTimeZone(o.timeZone);
-  if (tz) return { code: tz, source: 'timezone' };
-
-  for (const tag of o.languages) {
-    const code = countryForLanguageTag(tag);
-    if (code) return { code, source: 'browser' };
-  }
-  return null;
+  return guessCountry(o.timeZone, o.languages);
 }
 
 /** Country name in the given language, using the browser's own data (no network). */

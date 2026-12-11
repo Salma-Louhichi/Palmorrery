@@ -27,6 +27,7 @@ import type { HandTracker } from './tracking/HandTracker';
 import type { RecorderPanel } from './tracking/Recorder';
 import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
+import { showLanguageNotice } from './ui/LanguageNotice';
 import { addLanguagePickers } from './ui/LanguagePicker';
 import { Tour } from './ui/Tour';
 import { CustomGestures } from './training/CustomGestures';
@@ -65,7 +66,7 @@ const store = {
 };
 
 // Before anything is put on screen, so it is all built in the visitor's language.
-await startLanguage();
+const language = await startLanguage();
 
 // ---- State ----------------------------------------------------------------
 
@@ -195,8 +196,10 @@ hud.setRecitation(false, false);
 
 // The visitor's own choice wins; `?country=` (for testing) overrides it on purpose.
 const countryParam = new URLSearchParams(location.search).has('country');
-// French and Arabic visitors have said what they read; for the others, guess from the country.
-if ((!isCaptionLang(storedLang) && uiLang() === 'en') || countryParam) {
+// Captions follow the interface if it was chosen, or is in French or Arabic; for the others,
+// guess from the country (captions have more languages than the interface).
+const followsInterface = language.chosen || uiLang() !== 'en';
+if ((!isCaptionLang(storedLang) && !followsInterface) || countryParam) {
   void detectCountry({
     search: location.search,
     // A country lookup service, if this deploy has one (VITE_GEO_URL, returning
@@ -214,7 +217,7 @@ if ((!isCaptionLang(storedLang) && uiLang() === 'en') || countryParam) {
     if (!found) return;
     const lang = langForCountry(found.code);
     setCaptionLang(lang);
-    if (lang !== 'en') detected = { country: found.code, lang };
+    if (lang !== 'en' && lang !== uiLang()) detected = { country: found.code, lang };
   });
 }
 
@@ -516,7 +519,7 @@ if (joinCode) {
 
 // ---- Language -------------------------------------------------------------
 
-addLanguagePickers((lang: UiLang) => {
+const pickLanguage = (lang: UiLang) => {
   // The page opens again in the new language, which would end a class or lose a recording.
   if (trainer || classroom?.inClass) {
     hud.showNotice(
@@ -533,7 +536,8 @@ addLanguagePickers((lang: UiLang) => {
     }
   }
   changeLanguage(lang);
-});
+};
+addLanguagePickers(pickLanguage);
 
 /** After a change of language: back to the same model, steering the same way. */
 const resume = () => {
@@ -551,6 +555,8 @@ const resume = () => {
   }
 };
 resume();
+// After the links above have opened or skipped the welcome card.
+if (language.country) showLanguageNotice(language.country, pickLanguage);
 
 // ---- Mouse, touch and keyboard (map-style) --------------------------------
 

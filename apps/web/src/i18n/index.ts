@@ -1,4 +1,5 @@
 import type { Message } from './fr';
+import { countryInLink, guessCountry, langForCountry } from './locale';
 
 /**
  * The language of the interface: English, French or Arabic.
@@ -42,16 +43,51 @@ export function t(message: Message, values?: Readonly<Record<string, string | nu
   return text.replace(/\{(\w+)\}/g, (whole, key: string) => String(values[key] ?? whole));
 }
 
-/** A link's `?lang=` wins, then the visitor's earlier choice, then the browser's languages. */
-export function pickLanguage(
-  search: string,
-  stored: string | null,
-  browser: readonly string[],
-): UiLang {
-  const asked = new URLSearchParams(search).get('lang')?.toLowerCase();
-  if (isUiLang(asked)) return asked;
-  if (isUiLang(stored)) return stored;
-  return browser.map((tag) => tag.toLowerCase().split('-')[0]).find(isUiLang) ?? 'en';
+export interface LanguageHints {
+  /** The address's query: `?lang=fr`, or `?country=TN` to see what a visitor there gets. */
+  search: string;
+  stored: string | null;
+  /** The browser's languages, best first. */
+  browser: readonly string[];
+  timeZone: string | undefined;
+}
+
+export interface LanguagePick {
+  lang: UiLang;
+  /** The visitor asked for it, in a link or with the buttons. */
+  chosen: boolean;
+  /** The country that decided, when neither the visitor nor the browser did. */
+  country: string | null;
+}
+
+/** French or Arabic where that is the usual language, else null. */
+function languageOfCountry(code: string | null | undefined): UiLang | null {
+  // Switzerland's captions are in French, but most people there read German.
+  if (code === 'CH') return null;
+  const found = langForCountry(code);
+  return found === 'fr' || found === 'ar' ? found : null;
+}
+
+/**
+ * The visitor's own choice wins, then a browser set to French or Arabic, then the country's
+ * language. So a browser left in English in Tunis opens in French, with a notice that offers
+ * English (see LanguageNotice.ts).
+ */
+export function pickLanguage(o: LanguageHints): LanguagePick {
+  const asked = new URLSearchParams(o.search).get('lang')?.toLowerCase();
+  if (isUiLang(asked)) return { lang: asked, chosen: true, country: null };
+
+  const pretend = countryInLink(o.search);
+  if (!pretend) {
+    if (isUiLang(o.stored)) return { lang: o.stored, chosen: true, country: null };
+    const first = o.browser.map((tag) => tag.toLowerCase().split('-')[0]).find(isUiLang);
+    if (first && first !== 'en') return { lang: first, chosen: false, country: null };
+  }
+  const country = pretend ?? guessCountry(o.timeZone, o.browser)?.code ?? null;
+  const local = languageOfCountry(country);
+  return local
+    ? { lang: local, chosen: false, country }
+    : { lang: 'en', chosen: false, country: null };
 }
 
 /** Switches `t` to a language. Anything already on screen stays as it was. */
@@ -71,17 +107,34 @@ const readStore = (): string | null => {
 };
 
 /** Picks and loads the language, then translates the page. Falls back to English. */
-export async function startLanguage(): Promise<void> {
-  const wanted = pickLanguage(location.search, readStore(), navigator.languages);
+export async function startLanguage(): Promise<LanguagePick> {
+  const pick = pickLanguage({
+    search: location.search,
+    stored: readStore(),
+    browser: navigator.languages,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
   try {
-    if (wanted === 'ar') await import('./arabic-fonts');
-    await loadLanguage(wanted);
+    if (pick.lang === 'ar') await import('./arabic-fonts');
+    await loadLanguage(pick.lang);
   } catch (err) {
     console.warn('This language could not be loaded', err);
   }
   document.documentElement.lang = lang;
   document.documentElement.dir = isRtl() ? 'rtl' : 'ltr';
   if (dictionary) translatePage(document.body, dictionary);
+  // `lang` is still English if the file could not be loaded: then no country decided anything.
+  return lang === pick.lang ? pick : { lang, chosen: false, country: null };
+}
+
+/** Keeps a language for the next visits. False if the browser doesn't allow it. */
+export function rememberLanguage(next: UiLang): boolean {
+  try {
+    localStorage.setItem(STORE, next);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -93,12 +146,10 @@ export function changeLanguage(next: UiLang): void {
   url.searchParams.delete('lang');
   // Already in that class or not, opening the page again shouldn't join one.
   url.searchParams.delete('join');
-  try {
-    localStorage.setItem(STORE, next);
-  } catch {
-    // Storage is off: carry the choice in the address instead.
-    url.searchParams.set('lang', next);
-  }
+  // Pretending to be somewhere would bring that country's language straight back.
+  url.searchParams.delete('country');
+  // If storage is off, carry the choice in the address instead.
+  if (!rememberLanguage(next)) url.searchParams.set('lang', next);
   if (url.href === location.href) location.reload();
   else location.replace(url);
 }

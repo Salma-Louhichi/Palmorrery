@@ -37,6 +37,9 @@ export const fr = {
   'Leave the class or close “Teach a gesture” first, then change the language.':
     'Quittez d’abord la classe ou fermez « Créer un geste », puis changez de langue.',
 
+  'Country detected: {country}. The app is in the language used there.':
+    'Pays détecté : {country}. L’application s’affiche donc en français.',
+
   // ---- Models
   'Interactive 3D model': 'Modèle 3D interactif',
   Models: 'Modèles',

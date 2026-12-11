@@ -85,3 +85,16 @@ for (const lang of ['fr', 'ar']) {
       await expect(page.locator(id)).toBeVisible();
   });
 }
+
+test('the notice about the language leaves both start buttons on screen', async ({ page }) => {
+  for (const country of ['TN', 'SA']) {
+    await page.goto(`./?country=${country}`);
+    await expect(page.locator('.language-notice')).toBeVisible();
+    await expect(page.locator('#start-camera')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#start-mouse')).toBeInViewport({ ratio: 1 });
+  }
+  // Whatever doesn't fit can be scrolled to.
+  const video = page.locator('.intro [data-privacy]');
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toBeInViewport({ ratio: 1 });
+});

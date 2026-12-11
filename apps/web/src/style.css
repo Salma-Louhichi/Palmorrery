@@ -1070,7 +1070,9 @@ button {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  /* Centred, but never cut off at the top: a card taller than the screen scrolls. */
+  place-items: safe center;
+  overflow-y: auto;
   padding: 24px;
   background: rgba(4, 6, 14, 0.78);
   backdrop-filter: blur(10px);
@@ -1553,6 +1555,28 @@ button {
 
   .intro h2 {
     font-size: 44px;
+  }
+
+  /* With the notice about the language, keep both start buttons on a small screen. */
+  .intro-card:has(.language-notice) {
+    padding-block: 18px;
+  }
+
+  .intro-card:has(.language-notice) :is(.languages, .language-notice, .lede) {
+    margin-bottom: 14px;
+  }
+
+  .intro-card:has(.language-notice) .overline {
+    display: none;
+  }
+
+  .intro-card:has(.language-notice) h2 {
+    margin: 0 0 8px;
+    font-size: 36px;
+  }
+
+  .intro-card:has(.language-notice) .lede {
+    font-size: 14px;
   }
 
   .intro-actions button {
@@ -3194,4 +3218,51 @@ button {
   background-position:
     10px 50%,
     15px 50%;
+}
+
+/* The language came from the visitor's country: say so, with a way back to English. */
+.language-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #0b1a26;
+  font-size: 13px;
+}
+
+.language-notice p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.language-notice button {
+  padding: 4px 12px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 3px;
+  background: none;
+}
+
+.language-notice button:hover {
+  border-color: var(--text);
+}
+
+.language-notice .ok {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.language-notice.floating {
+  position: fixed;
+  top: var(--edge);
+  left: 50%;
+  z-index: 25;
+  width: min(380px, calc(100vw - 2 * var(--edge)));
+  margin: 0;
+  transform: translateX(-50%);
 }

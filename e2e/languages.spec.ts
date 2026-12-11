@@ -102,3 +102,42 @@ test('Arabic mirrors the page and leaves nothing in English', async ({ page }) =
   await expect(page.locator('#notice')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
 });
+
+test.describe('an English browser in Tunis', () => {
+  test.use({ timezoneId: 'Africa/Tunis' });
+  test.slow(); // Each opens the page several times.
+
+  test('opens in French, says why, and goes back to English for good', async ({ page }) => {
+    await page.goto('./');
+    const notice = page.locator('.language-notice');
+    await expect(notice).toContainText('Tunisie');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    expect(await violations(page)).toEqual([]);
+    await notice.getByRole('button', { name: 'Switch to English' }).click();
+    await expect(page.getByRole('button', { name: 'Start camera' })).toBeVisible();
+    await page.goto('./');
+    await expect(page.getByRole('button', { name: 'Start camera' })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    // The captions follow the language picked, not the country.
+    await expect(page.locator('#cc-lang')).toHaveValue('en');
+  });
+
+  test('going on keeps French, and the notice doesn’t come back', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('.language-notice')).toBeVisible();
+    await page.locator('#start-mouse').click();
+    await page.goto('./');
+    await expect(page.locator('#start-camera')).toHaveText(fr['Start camera']);
+    await expect(page.locator('.language-notice')).toHaveCount(0);
+  });
+});
+
+test('a link can show what another country gets, even past the welcome card', async ({ page }) => {
+  await page.goto('./?country=SA&mode=mouse');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const notice = page.locator('.language-notice.floating');
+  await expect(notice).toBeVisible();
+  await notice.getByRole('button', { name: 'Switch to English' }).click();
+  await expect(page.locator('#title')).toHaveText('Solar System');
+  expect(page.url()).not.toContain('country');
+});
