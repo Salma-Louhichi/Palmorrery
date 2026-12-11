@@ -13,6 +13,7 @@ import {
   langForCountry,
   type CaptionLang,
 } from './i18n/locale';
+import { changeLanguage, isRtl, startLanguage, t, uiLang, type UiLang } from './i18n';
 import { daysSinceJ2000 } from './scene/bodies';
 import { createGalaxy } from './scene/models/galaxy';
 import { createEarthInterior, createSunInterior } from './scene/models/layered';
@@ -26,6 +27,7 @@ import type { HandTracker } from './tracking/HandTracker';
 import type { RecorderPanel } from './tracking/Recorder';
 import { HandDemos } from './ui/HandDemos';
 import { Hud } from './ui/Hud';
+import { addLanguagePickers } from './ui/LanguagePicker';
 import { Tour } from './ui/Tour';
 import { CustomGestures } from './training/CustomGestures';
 import { loadTraining } from './training/store';
@@ -42,6 +44,8 @@ const J2000_MS = Date.UTC(2000, 0, 1, 12);
 const DAY_MS = 86_400_000;
 const STORE_LANG = 'palmorrery.captions.lang';
 const STORE_CC = 'palmorrery.captions.on';
+/** Where the visitor was when they changed the language, to bring them back there. */
+const RESUME = 'palmorrery.resume';
 
 const store = {
   get: (key: string) => {
@@ -59,6 +63,9 @@ const store = {
     }
   },
 };
+
+// Before anything is put on screen, so it is all built in the visitor's language.
+await startLanguage();
 
 // ---- State ----------------------------------------------------------------
 
@@ -83,7 +90,8 @@ void Promise.race([
       '330 1em "Fraunces Variable"',
       'italic 300 1em "Fraunces Variable"',
       '1em "Space Grotesk Variable"',
-    ].map((font) => document.fonts.load(font)),
+      ...(isRtl() ? ['1em "Readex Pro Variable"', '1em "Amiri"'] : []),
+    ].map((font) => document.fonts.load(font, isRtl() ? 'aأ' : undefined)),
   ),
   new Promise((resolve) => setTimeout(resolve, 1500)),
 ])
@@ -97,7 +105,7 @@ const handOverlay = new HandOverlay($('hand'));
 const video = $<HTMLVideoElement>('video');
 
 const storedLang = store.get(STORE_LANG);
-let captionLang: CaptionLang = isCaptionLang(storedLang) ? storedLang : 'en';
+let captionLang: CaptionLang = isCaptionLang(storedLang) ? storedLang : uiLang();
 
 const recitation = new Recitation(
   new Audio(),
@@ -187,7 +195,8 @@ hud.setRecitation(false, false);
 
 // The visitor's own choice wins; `?country=` (for testing) overrides it on purpose.
 const countryParam = new URLSearchParams(location.search).has('country');
-if (!isCaptionLang(storedLang) || countryParam) {
+// French and Arabic visitors have said what they read; for the others, guess from the country.
+if ((!isCaptionLang(storedLang) && uiLang() === 'en') || countryParam) {
   void detectCountry({
     search: location.search,
     // A country lookup service, if this deploy has one (VITE_GEO_URL, returning
@@ -296,16 +305,16 @@ const showHelp = (way: 'hand' | 'pointer') => {
 /** Every camera button on the page (intro, view controls) shows the same state. */
 const showCameraState = (state: 'off' | 'starting' | 'on') => {
   startCamera.disabled = state !== 'off';
-  startCamera.textContent = state === 'starting' ? 'Loading hand tracking…' : 'Start camera';
+  startCamera.textContent = state === 'starting' ? t('Loading hand tracking…') : t('Start camera');
   cameraToggle.disabled = state === 'starting';
   cameraToggle.classList.toggle('busy', state === 'starting');
   cameraToggle.setAttribute('aria-pressed', String(state === 'on'));
   const label =
     state === 'on'
-      ? 'Turn off the camera'
+      ? t('Turn off the camera')
       : state === 'starting'
-        ? 'Starting the camera…'
-        : 'Use the camera';
+        ? t('Starting the camera…')
+        : t('Use the camera');
   cameraToggle.setAttribute('aria-label', label);
   cameraToggle.title = label;
   document.body.classList.toggle('camera-on', state === 'on');
@@ -326,7 +335,7 @@ async function turnOnCamera(): Promise<void> {
     );
     tracker.onLost = () => {
       turnOffCamera();
-      hud.showNotice('The camera stopped. You can keep exploring, or turn it on again.');
+      hud.showNotice(t('The camera stopped. You can keep exploring, or turn it on again.'));
     };
     video.hidden = false;
     intro.hidden = true;
@@ -339,14 +348,14 @@ async function turnOnCamera(): Promise<void> {
     const message =
       err instanceof Error && err.name === 'CameraError'
         ? err.message
-        : 'Hand tracking could not be loaded. Check your connection and try again.';
+        : t('Hand tracking could not be loaded. Check your connection and try again.');
     showCameraState('off');
     // In the intro's card if it is still up, otherwise where the visitor is looking.
     if (intro.hidden) hud.showNotice(message);
     else {
       introError.textContent = message;
       introError.hidden = false;
-      startCamera.textContent = 'Try again';
+      startCamera.textContent = t('Try again');
     }
   }
 }
@@ -374,7 +383,7 @@ startCamera.addEventListener('click', () => void turnOnCamera());
 cameraToggle.addEventListener('click', () => (tracker ? turnOffCamera() : void turnOnCamera()));
 
 const startMouse = $<HTMLButtonElement>('start-mouse');
-if (matchMedia('(pointer: coarse)').matches) startMouse.textContent = 'Explore by touch';
+if (matchMedia('(pointer: coarse)').matches) startMouse.textContent = t('Explore by touch');
 startMouse.addEventListener('click', () => {
   intro.hidden = true;
   showHelp('pointer');
@@ -505,6 +514,44 @@ if (joinCode) {
   });
 }
 
+// ---- Language -------------------------------------------------------------
+
+addLanguagePickers((lang: UiLang) => {
+  // The page opens again in the new language, which would end a class or lose a recording.
+  if (trainer || classroom?.inClass) {
+    hud.showNotice(
+      t('Leave the class or close “Teach a gesture” first, then change the language.'),
+    );
+    return;
+  }
+  if (intro.hidden) {
+    const here = { model: stage.modelIndex, camera: tracker !== null };
+    try {
+      sessionStorage.setItem(RESUME, JSON.stringify(here));
+    } catch {
+      // Storage is off: the visitor starts from the intro again.
+    }
+  }
+  changeLanguage(lang);
+});
+
+/** After a change of language: back to the same model, steering the same way. */
+const resume = () => {
+  try {
+    const saved = sessionStorage.getItem(RESUME);
+    if (!saved) return;
+    sessionStorage.removeItem(RESUME);
+    const here = JSON.parse(saved) as { model?: unknown; camera?: unknown };
+    intro.hidden = true;
+    showHelp('pointer');
+    if (typeof here.model === 'number') stage.setModel(here.model);
+    if (here.camera === true) void turnOnCamera();
+  } catch {
+    // Nothing to go back to.
+  }
+};
+resume();
+
 // ---- Mouse, touch and keyboard (map-style) --------------------------------
 
 hud.explodeInput.addEventListener('input', () => {
@@ -553,12 +600,15 @@ addEventListener('keydown', (e) => {
   const t = e.target;
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || privacy.open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const n = Number(e.key);
+  // By position too: on French keyboards 1–4 need Shift, and Arabic ones type Arabic letters.
+  const digit = e.shiftKey ? undefined : /^Digit(\d)$/.exec(e.code)?.[1];
+  const n = Number(e.key) || Number(digit);
   if (Number.isInteger(n) && n >= 1 && n <= stage.modelCount) {
     stage.setModel(n - 1);
     return;
   }
-  switch (e.key) {
+  const latin = /^[\x20-\x7e]+$/.test(e.key);
+  switch (latin ? e.key : (/^Key([A-Z])$/.exec(e.code)?.[1] ?? e.key)) {
     case 'ArrowLeft':
       if (e.shiftKey) stage.rotateBy(-ROTATE_STEP, 0);
       else stage.panBy(-PAN_STEP, 0);
@@ -772,9 +822,11 @@ setTimeout(() => stage.prebuild(), 6000);
 
 // Installable, and works offline after the first visit (the service worker is built by pwa.ts).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  addEventListener('load', () => {
-    navigator.serviceWorker
+  const register = () =>
+    void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
       .catch((err) => console.warn('No offline mode', err));
-  });
+  // Loading a language can take longer than the page's own load event.
+  if (document.readyState === 'complete') register();
+  else addEventListener('load', register);
 }

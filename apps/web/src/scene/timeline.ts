@@ -1,4 +1,5 @@
 import { eclipsesBetween, nextEclipse, type Eclipse } from '@palmorrery/orbital';
+import { languageTag, t } from '../i18n';
 
 /**
  * Dates worth visiting, and the eclipses near any date. Pure: no DOM, so it is tested alone.
@@ -35,42 +36,47 @@ const ECLIPSE_NAMES = {
 } as const;
 
 /** "Total solar eclipse". */
-export const eclipseName = (e: Eclipse): string => ECLIPSE_NAMES[e.kind][e.type];
+export const eclipseName = (e: Eclipse): string => t(ECLIPSE_NAMES[e.kind][e.type]);
 
-const day = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+let dayFormat: Intl.DateTimeFormat | null = null;
+/** "6 Feb 2027", in the visitor's language (chosen before any date is shown). */
+const day = (date: Date): string => {
+  dayFormat ??= new Intl.DateTimeFormat(languageTag(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return dayFormat.format(date);
+};
 
 /** Fixed historical moments, UT. */
-const HISTORY: TimeEvent[] = [
+const history = (): TimeEvent[] => [
   {
     id: 'apollo-11',
-    label: 'Apollo 11 lands on the Moon',
-    caption: 'Apollo 11 lands on the Moon · 20 Jul 1969, 20:17 UT',
+    label: t('Apollo 11 lands on the Moon'),
+    caption: t('Apollo 11 lands on the Moon · 20 Jul 1969, 20:17 UT'),
     date: new Date('1969-07-20T20:17:40Z'),
     focus: 'moon',
   },
   {
     id: 'voyager-1',
-    label: 'Voyager 1 launches',
-    caption: 'Voyager 1 launches for Jupiter and Saturn · 5 Sep 1977',
+    label: t('Voyager 1 launches'),
+    caption: t('Voyager 1 launches for Jupiter and Saturn · 5 Sep 1977'),
     date: new Date('1977-09-05T12:56:00Z'),
     focus: 'jupiter',
   },
   {
     id: 'mars-2003',
-    label: 'Mars at its closest in 60,000 years',
-    caption: 'Mars at its closest to Earth in 60,000 years · 27 Aug 2003',
+    label: t('Mars at its closest in 60,000 years'),
+    caption: t('Mars at its closest to Earth in 60,000 years · 27 Aug 2003'),
     date: new Date('2003-08-27T09:51:00Z'),
     focus: 'mars',
   },
   {
     id: 'great-conjunction',
-    label: 'Jupiter and Saturn line up',
-    caption: 'Great conjunction: Jupiter and Saturn line up · 21 Dec 2020',
+    label: t('Jupiter and Saturn line up'),
+    caption: t('Great conjunction: Jupiter and Saturn line up · 21 Dec 2020'),
     date: new Date('2020-12-21T18:20:00Z'),
     focus: 'saturn',
   },
@@ -80,7 +86,7 @@ function fromEclipse(id: string, label: string, e: Eclipse): TimeEvent {
   return {
     id,
     label,
-    caption: `${eclipseName(e)} · ${day.format(e.date)}`,
+    caption: `${eclipseName(e)} · ${day(e.date)}`,
     date: e.date,
     focus: e.kind === 'solar' ? 'moon' : 'earth',
   };
@@ -88,13 +94,17 @@ function fromEclipse(id: string, label: string, e: Eclipse): TimeEvent {
 
 /** The menu: history, then the next solar and lunar eclipses after `now`. */
 export function presetEvents(now: Date): TimeEvent[] {
-  const events = [...HISTORY];
+  const events = history();
   const solar = nextEclipse(now, 'solar');
   const lunar = nextEclipse(now, 'lunar');
   if (solar)
-    events.push(fromEclipse('next-solar', `Next solar eclipse, ${day.format(solar.date)}`, solar));
+    events.push(
+      fromEclipse('next-solar', t('Next solar eclipse, {date}', { date: day(solar.date) }), solar),
+    );
   if (lunar)
-    events.push(fromEclipse('next-lunar', `Next lunar eclipse, ${day.format(lunar.date)}`, lunar));
+    events.push(
+      fromEclipse('next-lunar', t('Next lunar eclipse, {date}', { date: day(lunar.date) }), lunar),
+    );
   return events;
 }
 
@@ -108,7 +118,7 @@ export class EventWatcher {
   private readonly years = new Map<number, Eclipse[]>();
 
   constructor(
-    private readonly events: readonly TimeEvent[] = HISTORY,
+    private readonly events: readonly TimeEvent[] = history(),
     private readonly windowDays = 1,
   ) {}
 
@@ -131,7 +141,7 @@ export class EventWatcher {
     if (year < FIRST_DATE.getUTCFullYear() || year > LAST_DATE.getUTCFullYear()) return null;
     for (const y of [year - 1, year, year + 1]) {
       const e = this.eclipsesIn(y).find((x) => near(x.date));
-      if (e) return `${eclipseName(e)} · ${day.format(e.date)}`;
+      if (e) return `${eclipseName(e)} · ${day(e.date)}`;
     }
     return null;
   }

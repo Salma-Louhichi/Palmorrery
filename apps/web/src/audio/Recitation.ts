@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { CAPTION_LANGUAGES, type CaptionLang } from '../i18n/locale';
 import { versesFor } from './verses';
 
@@ -185,7 +186,7 @@ export class Recitation {
       this.enabled = false;
       this.halt();
       this.events.onPlaying(false);
-      this.events.onError('The recitation could not be loaded. Check your connection.');
+      this.events.onError(t('The recitation could not be loaded. Check your connection.'));
     }
   }
 }

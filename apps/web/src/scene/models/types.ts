@@ -1,9 +1,24 @@
 import * as THREE from 'three';
+import { t, type Message } from '../../i18n';
 
 export interface PartInfo {
   summary: string;
   stats?: ReadonlyArray<readonly [string, string]>;
 }
+
+/** What a model says about a part, in English; `translated` puts it in the visitor's language. */
+export interface PartText {
+  name: Message;
+  info: { summary: Message; stats?: ReadonlyArray<readonly [Message, Message]> };
+}
+
+export const translated = ({ name, info }: PartText): Pick<Part, 'name' | 'info'> => ({
+  name: t(name),
+  info: {
+    summary: t(info.summary),
+    ...(info.stats ? { stats: info.stats.map(([k, v]) => [t(k), t(v)] as const) } : {}),
+  },
+});
 
 /** Something the user can point at, select and pull out. */
 export interface Part {
@@ -42,7 +57,7 @@ export interface UpdateContext {
 /** A model's name, and how to build it: models are built when first shown. */
 export interface ModelEntry {
   id: string;
-  title: string;
+  title: Message;
   build(): Model;
 }
 

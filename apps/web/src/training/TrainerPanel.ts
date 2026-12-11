@@ -14,6 +14,7 @@ import {
   type Prediction,
   type Sample,
 } from '@palmorrery/gesture-engine';
+import { languageTag, t, type Message } from '../i18n';
 import type { CustomGestures } from './CustomGestures';
 import type { MlpModel } from './mlp';
 import { clearTraining, saveTraining } from './store';
@@ -59,6 +60,17 @@ function icon(paths: string, size = 24): SVGSVGElement {
   return svg;
 }
 
+/** An arrow that points the other way when the page reads right to left. */
+function directional(svg: SVGSVGElement): SVGSVGElement {
+  svg.classList.add('directional');
+  return svg;
+}
+
+const actionIcon = (id: ActionId, size?: number): SVGSVGElement => {
+  const svg = icon(ACTION_ICONS[id], size);
+  return id === 'next-model' || id === 'previous-model' ? directional(svg) : svg;
+};
+
 /** A small picture for each action. */
 const ACTION_ICONS: Record<ActionId, string> = {
   'next-model': '<circle cx="12" cy="12" r="9"/><path d="M10 8l4 4-4 4"/>',
@@ -80,7 +92,7 @@ const READY_MS = 1500;
 type Screen = 'home' | 'action' | 'record' | 'other' | 'learning' | 'try';
 
 interface Result {
-  name: string;
+  name: Message;
   evaluation: Evaluation;
   trainMs: number;
   predictMs: number;
@@ -91,7 +103,7 @@ interface Classifier {
   predictVector(v: Float32Array): Prediction;
 }
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
+const pct = (v: number) => v.toLocaleString(languageTag(), { style: 'percent' });
 
 export interface TrainerHooks {
   /** The webcam video, drawn in the panel's preview. */
@@ -117,7 +129,7 @@ export class TrainerPanel {
   private chosen = 0;
   private tryModel: Classifier | null = null;
   private readonly firer = new GestureFirer(400, 0.75);
-  private lookalikes: Array<{ label: string; like: string }> = [];
+  private lookalikes: Array<{ label: string; like: Message }> = [];
   private toast = '';
   private learnProgress = 0;
   private cameraWasOn = false;
@@ -136,7 +148,7 @@ export class TrainerPanel {
     private readonly hooks: TrainerHooks,
   ) {
     this.root.setAttribute('role', 'dialog');
-    this.root.setAttribute('aria-label', 'Teach a gesture');
+    this.root.setAttribute('aria-label', t('Teach a gesture'));
     if (saved) {
       this.classes = saved.classes;
       this.samples = saved.samples;
@@ -173,7 +185,7 @@ export class TrainerPanel {
     const hand = this.lastHands?.[0];
     if (this.handChip) {
       this.handChip.classList.toggle('found', Boolean(hand));
-      this.handChip.textContent = hand ? '✋ Hand found' : 'Looking for your hand…';
+      this.handChip.textContent = hand ? t('✋ Hand found') : t('Looking for your hand…');
     }
 
     if (this.capture) this.updateCapture(hands, now);
@@ -197,7 +209,7 @@ export class TrainerPanel {
       if (ok) this.samples = [...this.samples.filter((s) => s.label !== label), ...samples];
       this.render();
       this.setOverlay(
-        ok ? '✓' : 'I couldn’t see your hand well. Try again in better light.',
+        ok ? '✓' : t('I couldn’t see your hand well. Try again in better light.'),
         ok ? 'done' : 'warn',
       );
     }
@@ -217,8 +229,12 @@ export class TrainerPanel {
     if (fired && this.celebration) {
       const c = this.classesInTraining().find((x) => x.label === fired);
       this.celebration.replaceChildren(
-        el('b', {}, '✓ Recognised!'),
-        el('span', {}, c ? `“${fired}” → ${ACTIONS[c.action]}` : `“${fired}”`),
+        el('b', {}, t('✓ Recognised!')),
+        el(
+          'span',
+          {},
+          c ? t('“{name}” → {action}', { name: fired, action: t(ACTIONS[c.action]) }) : fired,
+        ),
       );
       this.celebration.classList.remove('pop');
       void this.celebration.offsetWidth; // restart the animation
@@ -322,14 +338,14 @@ export class TrainerPanel {
       { className: 'tg-header' },
       back
         ? this.button(
-            icon('<path d="M15 6l-6 6 6 6"/>', 18),
+            directional(icon('<path d="M15 6l-6 6 6 6"/>', 18)),
             () => this.go(back),
             'tg-icon',
-            'Back',
+            t('Back'),
           )
         : el('span', { className: 'tg-spacer' }),
       el('h2', {}, title),
-      this.button('×', () => this.close(), 'tg-icon', 'Close'),
+      this.button('×', () => this.close(), 'tg-icon', t('Close')),
       at >= 0
         ? el(
             'ol',
@@ -350,9 +366,9 @@ export class TrainerPanel {
         'div',
         { className: 'tg-stage off' },
         icon('<path d="M3 7h12v10H3z"/><path d="M15 10l6-3v10l-6-3"/>', 40),
-        el('p', {}, 'Your camera is off. The app needs to see your hand to learn it.'),
-        this.button('Turn on the camera', () => this.hooks.startCamera(), 'tg-btn primary'),
-        el('small', {}, 'Your video stays on this device.'),
+        el('p', {}, t('Your camera is off. The app needs to see your hand to learn it.')),
+        this.button(t('Turn on the camera'), () => this.hooks.startCamera(), 'tg-btn primary'),
+        el('small', {}, t('Your video stays on this device.')),
       );
     }
     const canvas = el('canvas', { className: 'tg-video', width: 480, height: 360 });
@@ -366,7 +382,7 @@ export class TrainerPanel {
     this.ring = svg.querySelector('.fill');
     this.overlay = el('div', { className: 'tg-overlay' });
     this.overlay.setAttribute('aria-live', 'assertive');
-    this.handChip = el('span', { className: 'tg-chip' }, 'Looking for your hand…');
+    this.handChip = el('span', { className: 'tg-chip' }, t('Looking for your hand…'));
     return el('div', { className: 'tg-stage' }, canvas, svg, this.overlay, this.handChip);
   }
 
@@ -404,9 +420,9 @@ export class TrainerPanel {
     const saved = this.active?.model ? this.active.classes : [];
     const cards = saved.map((c) => {
       const action = el('select', { className: 'tg-select' });
-      action.setAttribute('aria-label', `What “${c.label}” does`);
+      action.setAttribute('aria-label', t('What “{name}” does', { name: c.label }));
       for (const [id, text] of Object.entries(ACTIONS))
-        action.append(el('option', { value: id }, text));
+        action.append(el('option', { value: id }, t(text)));
       action.value = c.action;
       action.addEventListener(
         'change',
@@ -415,13 +431,13 @@ export class TrainerPanel {
       return el(
         'li',
         { className: 'tg-gesture' },
-        el('span', { className: 'tg-gesture-icon' }, icon(ACTION_ICONS[c.action])),
+        el('span', { className: 'tg-gesture-icon' }, actionIcon(c.action)),
         el('div', {}, el('b', {}, c.label), action),
         this.button(
           icon('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', 18),
           () => void this.deleteGesture(c.label),
           'tg-icon danger',
-          `Delete ${c.label}`,
+          t('Delete {name}', { name: c.label }),
         ),
       );
     });
@@ -433,8 +449,8 @@ export class TrainerPanel {
         el(
           'span',
           {},
-          el('b', {}, saved.length ? 'Teach a new gesture' : 'Teach your first gesture'),
-          el('small', {}, 'About 20 seconds'),
+          el('b', {}, saved.length ? t('Teach a new gesture') : t('Teach your first gesture')),
+          el('small', {}, t('About 20 seconds')),
         ),
       ),
       () => {
@@ -446,7 +462,7 @@ export class TrainerPanel {
       'tg-card-btn',
     );
     return [
-      this.header('Your gestures'),
+      this.header(t('Your gestures')),
       saved.length
         ? el('ul', { className: 'tg-gestures' }, ...cards)
         : el(
@@ -456,7 +472,9 @@ export class TrainerPanel {
             el(
               'p',
               {},
-              'Make up your own hand sign and choose what it does. The app learns it from a few seconds of video, right here in your browser.',
+              t(
+                'Make up your own hand sign and choose what it does. The app learns it from a few seconds of video, right here in your browser.',
+              ),
             ),
           ),
       teach,
@@ -471,8 +489,8 @@ export class TrainerPanel {
         el(
           'span',
           { className: 'tg-action' },
-          icon(ACTION_ICONS[id as ActionId], 28),
-          el('span', {}, text),
+          actionIcon(id as ActionId, 28),
+          el('span', {}, t(text)),
         ),
         () => {
           this.draft.action = id as ActionId;
@@ -482,8 +500,8 @@ export class TrainerPanel {
       ),
     );
     return [
-      this.header('What should it do?', 'home'),
-      el('p', { className: 'tg-lede' }, 'Pick what happens when you show your sign.'),
+      this.header(t('What should it do?'), 'home'),
+      el('p', { className: 'tg-lede' }, t('Pick what happens when you show your sign.')),
       el('div', { className: 'tg-actions' }, ...grid),
     ];
   }
@@ -495,9 +513,9 @@ export class TrainerPanel {
       type: 'text',
       value: this.draft.label,
       maxLength: 24,
-      placeholder: 'Name it, e.g. Thumbs up',
+      placeholder: t('Name it, e.g. Thumbs up'),
     });
-    name.setAttribute('aria-label', 'Name of your gesture');
+    name.setAttribute('aria-label', t('Name of your gesture'));
     name.addEventListener('change', () => {
       const label = name.value.trim();
       const taken = label === NONE || this.classes.some((c) => c.label === label);
@@ -510,23 +528,23 @@ export class TrainerPanel {
     });
     const done = this.recorded(this.draft.label);
     return [
-      this.header('Show your sign', 'action'),
+      this.header(t('Show your sign'), 'action'),
       el(
         'div',
         { className: 'tg-what' },
-        el('span', { className: 'tg-gesture-icon' }, icon(ACTION_ICONS[this.draft.action])),
+        el('span', { className: 'tg-gesture-icon' }, actionIcon(this.draft.action)),
         name,
-        el('small', {}, ACTIONS[this.draft.action]),
+        el('small', {}, t(ACTIONS[this.draft.action])),
       ),
       this.stage(),
       el(
         'p',
         { className: 'tg-lede' },
         this.capture
-          ? 'Hold it, and turn your hand a little so it learns every angle.'
+          ? t('Hold it, and turn your hand a little so it learns every angle.')
           : done
-            ? 'Got it. Record again if you like, or go on.'
-            : 'Hold your sign where the camera can see it, then press Record.',
+            ? t('Got it. Record again if you like, or go on.')
+            : t('Hold your sign where the camera can see it, then press Record.'),
       ),
       this.recordControls(this.draft.label, 'other'),
     ];
@@ -534,11 +552,13 @@ export class TrainerPanel {
 
   private otherScreen(): Array<Node | string> {
     return [
-      this.header('Now do anything else', 'record'),
+      this.header(t('Now do anything else'), 'record'),
       el(
         'p',
         { className: 'tg-lede' },
-        'Move your hand naturally for 3 seconds: wave, relax, show other signs. This teaches the app what to ignore.',
+        t(
+          'Move your hand naturally for 3 seconds: wave, relax, show other signs. This teaches the app what to ignore.',
+        ),
       ),
       this.stage(),
       this.recordControls(NONE, 'learning'),
@@ -551,17 +571,17 @@ export class TrainerPanel {
       return el(
         'div',
         { className: 'tg-controls' },
-        el('span', { className: 'tg-recording' }, '● Recording'),
+        el('span', { className: 'tg-recording' }, t('● Recording')),
       );
     }
     const record = this.button(
-      el('span', {}, el('span', { className: 'tg-dot' }), done ? 'Record again' : 'Record'),
+      el('span', {}, el('span', { className: 'tg-dot' }), done ? t('Record again') : t('Record')),
       () => this.startRecording(label),
       done ? 'tg-btn' : 'tg-btn record',
     );
     record.disabled = !this.hooks.hasCamera();
     const go = this.button(
-      'Next',
+      t('Next'),
       () => (next === 'learning' ? void this.learn() : this.go(next)),
       'tg-btn primary',
     );
@@ -580,12 +600,12 @@ export class TrainerPanel {
     if (fill) fill.style.strokeDashoffset = String(100 - this.learnProgress * 100);
     const words =
       this.learnProgress < 0.3
-        ? 'Looking at the shape of your hand…'
+        ? t('Looking at the shape of your hand…')
         : this.learnProgress < 0.7
-          ? 'Comparing it with your other movements…'
-          : 'Testing itself on moments it hasn’t seen…';
+          ? t('Comparing it with your other movements…')
+          : t('Testing itself on moments it hasn’t seen…');
     return [
-      this.header('Learning your sign'),
+      this.header(t('Learning your sign')),
       el(
         'div',
         { className: 'tg-learning', role: 'status' },
@@ -604,7 +624,7 @@ export class TrainerPanel {
       return el(
         'li',
         {},
-        el('span', { className: 'tg-gesture-icon small' }, icon(ACTION_ICONS[c.action], 18)),
+        el('span', { className: 'tg-gesture-icon small' }, actionIcon(c.action, 18)),
         el('b', {}, c.label),
         bar,
       );
@@ -623,8 +643,11 @@ export class TrainerPanel {
           'summary',
           {},
           good
-            ? `✓ Passed its test: ${right} out of ${total}`
-            : `It got ${right} out of ${total} in its test. Record again, moving your hand more.`,
+            ? t('✓ Passed its test: {right} out of {total}', { right, total })
+            : t('It got {right} out of {total} in its test. Record again, moving your hand more.', {
+                right,
+                total,
+              }),
         ),
         this.details(),
       );
@@ -633,16 +656,19 @@ export class TrainerPanel {
       el(
         'p',
         { className: 'tg-warn' },
-        `“${w.label}” looks like the app’s own ${w.like}. Both may react: a more different sign works better.`,
+        t(
+          '“{name}” looks like the app’s own {like}. Both may react: a more different sign works better.',
+          { name: w.label, like: t(w.like) },
+        ),
       ),
     );
 
     return [
-      this.header('Try it!', 'other'),
+      this.header(t('Try it!'), 'other'),
       el(
         'p',
         { className: 'tg-lede' },
-        'Show your sign. The bar fills when the app recognises it.',
+        t('Show your sign. The bar fills when the app recognises it.'),
       ),
       el('div', { className: 'tg-try' }, this.stage(), this.celebration),
       el('ul', { className: 'tg-meters' }, ...meters),
@@ -651,8 +677,8 @@ export class TrainerPanel {
       el(
         'div',
         { className: 'tg-controls' },
-        this.button('Record again', () => this.go('record'), 'tg-btn'),
-        this.button('Save', () => void this.save(), 'tg-btn primary'),
+        this.button(t('Record again'), () => this.go('record'), 'tg-btn'),
+        this.button(t('Save'), () => void this.save(), 'tg-btn primary'),
       ),
     ];
   }
@@ -662,7 +688,7 @@ export class TrainerPanel {
     const e = this.results[this.chosen]?.evaluation;
     const rows = this.results.map((m, i) => {
       const radio = el('input', { type: 'radio', name: 'tg-model', checked: i === this.chosen });
-      radio.setAttribute('aria-label', `Use ${m.name}`);
+      radio.setAttribute('aria-label', t('Use {name}', { name: t(m.name) }));
       radio.addEventListener('change', () => {
         this.chosen = i;
         void this.prepareTry().then(() => this.render());
@@ -671,7 +697,7 @@ export class TrainerPanel {
         'tr',
         {},
         el('td', {}, radio),
-        el('td', {}, m.name),
+        el('td', {}, t(m.name)),
         el('td', {}, pct(m.evaluation.accuracy)),
         el(
           'td',
@@ -681,14 +707,16 @@ export class TrainerPanel {
         el('td', {}, `${m.predictMs.toFixed(2)} ms`),
       );
     });
-    const name = (l: string) => (l === NONE ? 'other' : l);
+    const name = (l: string) => (l === NONE ? t('other') : l);
     return el(
       'div',
       { className: 'tg-details' },
       el(
         'p',
         {},
-        'It learned from most of your recording and was tested on the last part, which it had never seen. Two methods learned side by side; the better one was picked.',
+        t(
+          'It learned from most of your recording and was tested on the last part, which it had never seen. Two methods learned side by side; the better one was picked.',
+        ),
       ),
       el(
         'table',
@@ -699,7 +727,9 @@ export class TrainerPanel {
           el(
             'tr',
             {},
-            ...['', 'Method', 'Correct', 'Learning', 'Per check'].map((h) => el('th', {}, h)),
+            ...['', t('Method'), t('Correct'), t('Learning'), t('Per check')].map((h) =>
+              el('th', {}, h),
+            ),
           ),
         ),
         el('tbody', {}, ...rows),
@@ -708,7 +738,7 @@ export class TrainerPanel {
         ? el(
             'table',
             { className: 'confusion' },
-            el('caption', {}, 'What you showed (rows) and what it saw (columns)'),
+            el('caption', {}, t('What you showed (rows) and what it saw (columns)')),
             el('tr', {}, el('th', {}), ...e.labels.map((l) => el('th', {}, name(l)))),
             ...e.confusion.map((row, ri) =>
               el(
@@ -731,27 +761,27 @@ export class TrainerPanel {
       const f = file.files?.[0];
       if (!f) return;
       try {
-        const t = parseTraining(JSON.parse(await f.text()));
-        this.classes = t.classes;
-        this.samples = t.samples;
+        const loaded = parseTraining(JSON.parse(await f.text()));
+        this.classes = loaded.classes;
+        this.samples = loaded.samples;
         this.draft = { label: '', action: 'next-model' };
-        if (t.model) {
-          this.active = t;
-          await this.runtime.use(t);
-          await saveTraining(t).catch(() => undefined);
-          this.toast = `Loaded ${t.classes.length} gesture${t.classes.length === 1 ? '' : 's'}.`;
+        if (loaded.model) {
+          this.active = loaded;
+          await this.runtime.use(loaded);
+          await saveTraining(loaded).catch(() => undefined);
+          this.toast = t('Gestures loaded: {n}', { n: loaded.classes.length });
           this.go('home');
         } else {
           // Examples without a learned model: learn them now.
           await this.learn();
         }
       } catch {
-        this.toast = 'That file isn’t a Palmorrery gesture file.';
+        this.toast = t('That file isn’t a Palmorrery gesture file.');
         this.go('home');
       }
     });
     const exp = this.button(
-      'Save to a file',
+      t('Save to a file'),
       () => {
         const data = JSON.stringify(this.active ?? this.snapshot(null));
         const blob = new Blob([data], { type: 'application/json' });
@@ -764,17 +794,17 @@ export class TrainerPanel {
       },
       'tg-link',
     );
-    const imp = this.button('Load from a file', () => file.click(), 'tg-link');
+    const imp = this.button(t('Load from a file'), () => file.click(), 'tg-link');
     const all = this.button(
-      'Delete all',
+      t('Delete all'),
       async () => {
-        if (!confirm('Delete all the gestures you taught the app?')) return;
+        if (!confirm(t('Delete all the gestures you taught the app?'))) return;
         this.classes = [];
         this.samples = [];
         this.active = null;
         await clearTraining().catch(() => undefined);
         await this.runtime.use(null);
-        this.toast = 'All your gestures were deleted.';
+        this.toast = t('All your gestures were deleted.');
         this.render();
       },
       'tg-link danger',
@@ -786,8 +816,9 @@ export class TrainerPanel {
 
   private freeName(): string {
     let n = this.classes.length + 1;
-    while (this.classes.some((c) => c.label === `My sign ${n}`)) n++;
-    return `My sign ${n}`;
+    const name = () => t('My sign {n}', { n });
+    while (this.classes.some((c) => c.label === name())) n++;
+    return name();
   }
 
   /** The gestures this round learns: those already saved plus the one being taught. */
@@ -883,8 +914,8 @@ export class TrainerPanel {
    * Taught gestures the app's own recogniser mostly reads as one of its signs (peace switches
    * model, fist assembles, pinch grabs...): those would make one sign do two things.
    */
-  private findLookalikes(classes: GestureClass[]): Array<{ label: string; like: string }> {
-    const names: Record<string, string> = {
+  private findLookalikes(classes: GestureClass[]): Array<{ label: string; like: Message }> {
+    const names: Record<string, Message> = {
       open: 'open hand (spreads the model apart)',
       fist: 'fist (puts the model together)',
       point: 'pointing finger (shows a part)',
@@ -908,18 +939,21 @@ export class TrainerPanel {
   private async save(): Promise<void> {
     const r = this.results[this.chosen];
     if (!r) return;
-    const t = this.snapshot(r.model);
-    this.classes = t.classes;
-    this.active = t;
-    await this.runtime.use(t);
-    const latest = t.classes.find((c) => c.label === this.draft.label) ?? t.classes[0];
+    const taught = this.snapshot(r.model);
+    this.classes = taught.classes;
+    this.active = taught;
+    await this.runtime.use(taught);
+    const latest = taught.classes.find((c) => c.label === this.draft.label) ?? taught.classes[0];
     try {
-      await saveTraining(t);
+      await saveTraining(taught);
       this.toast = latest
-        ? `“${latest.label}” is ready. Hold it for half a second: ${ACTIONS[latest.action]}.`
-        : 'Saved.';
+        ? t('“{name}” is ready. Hold it for half a second: {action}.', {
+            name: latest.label,
+            action: t(ACTIONS[latest.action]),
+          })
+        : t('Saved.');
     } catch {
-      this.toast = 'It works now, but this browser couldn’t keep it for next time.';
+      this.toast = t('It works now, but this browser couldn’t keep it for next time.');
     }
     this.go('home');
   }
@@ -931,7 +965,7 @@ export class TrainerPanel {
     this.classes = classes;
     await this.runtime.use(this.active);
     await saveTraining(this.active).catch(() => undefined);
-    this.toast = `“${label}” now does: ${ACTIONS[action]}.`;
+    this.toast = t('“{name}” now does: {action}.', { name: label, action: t(ACTIONS[action]) });
     this.render();
   }
 
@@ -943,16 +977,16 @@ export class TrainerPanel {
     if (left.length && this.recorded(NONE)) {
       const keep = new Set([...left.map((c) => c.label), NONE]);
       const model = KnnClassifier.train(this.samples.filter((s) => keep.has(s.label))).toJSON();
-      const t: SavedTraining = { version: 1, classes: left, samples: this.samples, model };
-      this.active = t;
-      await this.runtime.use(t);
-      await saveTraining(t).catch(() => undefined);
+      const rest: SavedTraining = { version: 1, classes: left, samples: this.samples, model };
+      this.active = rest;
+      await this.runtime.use(rest);
+      await saveTraining(rest).catch(() => undefined);
     } else {
       this.active = null;
       await this.runtime.use(null);
       await clearTraining().catch(() => undefined);
     }
-    this.toast = `“${label}” was deleted: it does nothing any more.`;
+    this.toast = t('“{name}” was deleted: it does nothing any more.', { name: label });
     this.render();
   }
 }

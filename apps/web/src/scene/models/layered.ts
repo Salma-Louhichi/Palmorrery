@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { createGlow, createShellParticles } from '../particles';
-import { collectMaterials, type Model, type Part, type PartInfo } from './types';
+import { t, type Message } from '../../i18n';
+import { collectMaterials, translated, type Model, type Part, type PartText } from './types';
 
-export interface LayerSpec {
+export interface LayerSpec extends PartText {
   id: string;
-  name: string;
   radius: number;
   inner: number;
   palette: readonly string[];
@@ -16,13 +16,12 @@ export interface LayerSpec {
   size?: number;
   opacity?: number;
   labelAngle?: number;
-  info: PartInfo;
 }
 
 export interface LayeredSpec {
   id: string;
-  title: string;
-  subtitle: string;
+  title: Message;
+  subtitle: Message;
   layers: readonly LayerSpec[];
   glow?: { color: string; size: number };
   view: Model['view'];
@@ -55,11 +54,10 @@ export function createLayeredModel(spec: LayeredSpec): Model {
     const center = new THREE.Vector3(0, (layer.hemisphere ?? 0) * layer.radius * 0.45, 0);
     parts.push({
       id: layer.id,
-      name: layer.name,
+      ...translated(layer),
       object,
       center,
       radius: layer.hemisphere ? layer.radius * 0.7 : layer.radius,
-      info: layer.info,
       ...(layer.labelAngle !== undefined ? { labelAngle: layer.labelAngle } : {}),
     });
   });
@@ -68,8 +66,8 @@ export function createLayeredModel(spec: LayeredSpec): Model {
 
   return {
     id: spec.id,
-    title: spec.title,
-    subtitle: spec.subtitle,
+    title: t(spec.title),
+    subtitle: t(spec.subtitle),
     root,
     parts,
     ...collectMaterials(root),

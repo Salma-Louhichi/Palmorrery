@@ -1,3 +1,4 @@
+import { isRtl } from '../i18n';
 import type { Stage } from '../scene/Stage';
 
 const STEP_SECONDS = 6;
@@ -53,8 +54,8 @@ export class Tour {
       this.stop();
       return;
     }
-    // Pull each part out to the right of centre, clear of the side panel.
-    this.stage.pullOut(part.id, innerWidth * 0.62, innerHeight * 0.45);
+    // Pull each part out to the far side of the title (mirrored in Arabic).
+    this.stage.pullOut(part.id, innerWidth * (isRtl() ? 0.38 : 0.62), innerHeight * 0.45);
     this.onChange(true, this.step, parts.length);
   }
 }

@@ -4,11 +4,13 @@
  * only the size of each path in the scene. The Moon's direction comes from the same package
  * (Meeus's lunar theory); its distance from Earth is compressed like the rest.
  */
+import type { Message } from '../i18n';
+
 export type Surface = 'sun' | 'rocky' | 'banded' | 'earth' | 'icy';
 
 export interface Body {
   id: string;
-  name: string;
+  name: Message;
   /** Visual radius in scene units (not to scale). */
   radius: number;
   /** Fully spread orbit radius in scene units (0 for the Sun). */
@@ -21,11 +23,11 @@ export interface Body {
   surface: Surface;
   ring?: { inner: number; outer: number; tilt: number };
   facts: {
-    summary: string;
+    summary: Message;
     diameterKm: number;
-    distance: string;
-    year: string;
-    day: string;
+    distance: Message;
+    year: Message;
+    day: Message;
   };
 }
 

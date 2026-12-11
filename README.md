@@ -89,11 +89,15 @@ Keys: `1`–`4` jump to a model, `N` back to today, arrows pan (`Shift` + arrows
 
 Each model remembers where you left the camera (zoom, pan and angle), even after a reload. The compass button or `R` puts it back to the default view.
 
+### English, French and Arabic
+
+The whole interface speaks **English, French and Arabic**, down to the planet facts and the error messages. It opens in the browser's language; the buttons on the welcome card and in the panel change it, and `?lang=fr` or `?lang=ar` in a link sets it. In Arabic the page is laid out from right to left.
+
 ### Quran recitation and captions
 
 Turning on **Quran recitation** plays verses that speak about the model on screen, recited by Mishary Alafasy. For example, it plays _"all [heavenly bodies] in an orbit are swimming"_ (21:33) for the Solar System, _"We are [its] expander"_ (51:47) for the Milky Way, and _"made the sun a burning lamp"_ (71:16) for the Sun. Switching models switches the verses.
 
-**CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. The translation language is chosen from where the visitor is:
+**CC** shows each verse as it is recited, in Uthmani Arabic with a translation underneath. In the French and Arabic interfaces, the captions use that language. Otherwise the translation language is chosen from where the visitor is:
 
 1. `?country=XX` in the URL, for testing (for example `?country=TN` gives French and `?country=SA` gives Arabic only).
 2. The browser's time zone (Africa/Tunis gives French), then the region in the browser language.
@@ -151,7 +155,7 @@ On an Apple M1 MacBook Air in Chrome, with its real webcam (details and method i
 | Hand-tracking inference, in a Web Worker on the GPU         |     33 ms p50 (45 ms p95) |
 | Most particles at a steady 60 fps (`?stress=`)              |                   447,000 |
 | Lighthouse (mobile): performance, a11y, best practices, SEO |      95 · 100 · 100 · 100 |
-| JS and CSS to start, gzipped (budget 250 KB)                |                    174 KB |
+| JS and CSS to start, gzipped (budget 250 KB)                |                    181 KB |
 
 On slow devices the scene is drawn at a lower resolution, one step at a time, until it is smooth; a step that doesn't help is undone.
 
@@ -195,6 +199,7 @@ That is at worst about 0.17° on the sky, on the same order as the errors JPL pu
 - **WebRTC for the classroom, not a WebSocket server.** A server would relay every update and need an account, hosting and upkeep. Peer-to-peer data channels send the view straight between browsers. The cost: a public signalling server with no uptime promise, and a teacher's upload that grows with the class (about 3 KB/s per student, fine for a classroom). Past that, a Cloudflare Durable Object relay is the next step.
 - **Video stays on the device.** MediaPipe runs in the browser from self-hosted files and is only downloaded when the camera starts. The site is static files on GitHub Pages: no server of ours sees anything.
 - **Static hosting on GitHub Pages.** The app needs no server, so static files are enough. Pages costs nothing for a public repository and has no build credits to run out. That's why the site left Netlify, whose credit plan paused deploys. The cost: no custom headers, so the security policy lives in a `<meta>` tag, and no geolocation, so the caption language comes from the browser's time zone.
+- **The English text is the translation key, checked by the compiler.** `t('Start camera')` only compiles if French has that text, and Arabic must have everything French has, so a missing translation fails the type check instead of showing up on screen. Each language is its own file (about 12 KB), loaded only when used. Changing language reloads the page and returns to the same model: simpler than redrawing every panel, at the cost of a short wait.
 - **Every deploy is tested where it runs.** The build stamps its commit into `version.json`. CI deploys the exact build that passed, waits until the live site serves that commit, and runs the browser tests against it.
 
 ## Run it locally

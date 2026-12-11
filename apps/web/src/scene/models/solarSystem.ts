@@ -9,6 +9,7 @@ import {
   type Vec3,
 } from '@palmorrery/orbital';
 import * as THREE from 'three';
+import { languageTag, t } from '../../i18n';
 import { BODIES, MOON, type Body } from '../bodies';
 import {
   createBodyParticles,
@@ -19,8 +20,6 @@ import {
   createRingParticles,
 } from '../particles';
 import { collectMaterials, type Model, type Part } from './types';
-
-const numberFormat = new Intl.NumberFormat('en-US');
 
 /** Asteroid belt between Mars and Jupiter, as a fraction of its fully spread radius. */
 const BELT_ORBIT = 34.5;
@@ -39,19 +38,20 @@ const toScene = (v: Vec3, a: number, out = new THREE.Vector3()) =>
   out.set(v.x / a, v.z / a, -v.y / a);
 
 function partFor(body: Body, object: THREE.Object3D): Part {
+  const km = new Intl.NumberFormat(languageTag()).format(body.facts.diameterKm);
   return {
     id: body.id,
-    name: body.name,
+    name: t(body.name),
     object,
     center: new THREE.Vector3(),
     radius: Math.max(body.radius, 1.2),
     info: {
-      summary: body.facts.summary,
+      summary: t(body.facts.summary),
       stats: [
-        ['Diameter', `${numberFormat.format(body.facts.diameterKm)} km`],
-        ['Distance', body.facts.distance],
-        ['Year', body.facts.year],
-        ['Day', body.facts.day],
+        [t('Diameter'), t('{n} km', { n: km })],
+        [t('Distance'), t(body.facts.distance)],
+        [t('Year'), t(body.facts.year)],
+        [t('Day'), t(body.facts.day)],
       ],
     },
   };
@@ -129,9 +129,10 @@ export function createSolarSystem(): Model {
 
   return {
     id: 'solar-system',
-    title: 'Solar System',
-    subtitle:
+    title: t('Solar System'),
+    subtitle: t(
       'Real planet positions for the date below, from NASA JPL orbital data. Sizes and distances not to scale.',
+    ),
     root,
     parts,
     ...collectMaterials(root),

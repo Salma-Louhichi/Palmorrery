@@ -117,8 +117,10 @@ export function pwa(version: () => string): Plugin {
       const files = Object.keys(bundle).filter(
         (f) => !f.endsWith('.map') && !f.startsWith('_') && f !== 'version.json',
       );
-      // Big lazy chunks (TensorFlow) are cached when first used rather than at install.
+      // Big lazy chunks (TensorFlow) and the fonts only Arabic needs are cached when first used
+      // rather than at install.
       const small = files.filter((f) => {
+        if (/\/(amiri-arabic|readex-pro)-/.test(f)) return false;
         const item = bundle[f];
         const size =
           item?.type === 'chunk'

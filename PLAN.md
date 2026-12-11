@@ -258,7 +258,7 @@ palmorrery/
 ## Phase 8 — Polish, accessibility, reach (1 week)
 
 - [x] Accessibility: every action has a keyboard path; ARIA live region announces selections; `prefers-reduced-motion`; WCAG 2.1 AA checked with axe in Playwright
-- [ ] i18n: English, French, Arabic (RTL layout), using a tiny typed dictionary
+- [x] i18n: English, French, Arabic (RTL layout), using a tiny typed dictionary
 - [x] PWA: installable, offline after first load (service worker caches the model the first time the camera starts)
 - [x] Mobile: touch gestures plus front camera; responsive HUD
 - [x] Privacy page: what runs where, and that no video is uploaded

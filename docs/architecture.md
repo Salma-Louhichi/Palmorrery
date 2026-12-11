@@ -80,7 +80,7 @@ The teacher's browser is the authority: it decides who drives, and accepts views
 | What                              | Where                      |
 | --------------------------------- | -------------------------- |
 | Gestures you taught (hand points) | IndexedDB, this browser    |
-| Caption language, camera angles   | localStorage, this browser |
+| Languages, camera angles          | localStorage, this browser |
 | The app itself, for offline use   | service worker cache       |
 | Video                             | nowhere                    |
 

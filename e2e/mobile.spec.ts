@@ -5,11 +5,11 @@ import { devices, expect, test, type Page } from '@playwright/test';
 const phone = { ...devices['iPhone SE'], defaultBrowserType: undefined };
 test.use(phone);
 
-/** Every visible control lies inside the screen. */
+/** Every visible control lies inside the screen (the model tabs swipe sideways). */
 async function offScreen(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('button, select, input, .readout, .dock')]
-      .filter((el) => el.offsetParent !== null && !el.closest('#labels'))
+      .filter((el) => el.offsetParent !== null && !el.closest('#labels, .model-tabs'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
@@ -72,3 +72,16 @@ test('never lets two planet labels overlap', async ({ page }) => {
     }
   }
 });
+
+for (const lang of ['fr', 'ar']) {
+  test(`fits the screen in ${lang}`, async ({ page }) => {
+    await page.goto(`./?lang=${lang}`);
+    await expect(page.locator('#start-mouse')).toBeVisible();
+    expect(await offScreen(page)).toEqual([]);
+    await page.locator('#start-mouse').click();
+    await expect(page.locator('#perf')).toHaveText(/fps/);
+    expect(await offScreen(page)).toEqual([]);
+    for (const id of ['#play', '#date', '#now', '#events'])
+      await expect(page.locator(id)).toBeVisible();
+  });
+}

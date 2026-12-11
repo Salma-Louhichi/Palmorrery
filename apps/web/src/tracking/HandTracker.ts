@@ -1,5 +1,6 @@
 import type { HandLandmarker, HandLandmarkerResult } from '@mediapipe/tasks-vision';
 import type { HandFrame } from '@palmorrery/gesture-engine';
+import { t } from '../i18n';
 import { RollingStats } from '../perf/Stats';
 import type { Delegate } from './landmarker';
 import type { FromWorker, ToWorker } from './workerProtocol';
@@ -16,18 +17,18 @@ export type TrackingMode = 'worker' | 'main';
 
 /** Explains getUserMedia failures in plain language. */
 function describeCameraError(err: unknown): string {
-  if (!window.isSecureContext) return 'The camera needs a secure page (https or localhost).';
+  if (!window.isSecureContext) return t('The camera needs a secure page (https or localhost).');
   const name = err instanceof DOMException ? err.name : '';
   switch (name) {
     case 'NotAllowedError':
-      return 'Camera access was blocked. Allow it in the address bar, or use the mouse instead.';
+      return t('Camera access was blocked. Allow it in the address bar, or use the mouse instead.');
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return 'No camera was found on this device.';
+      return t('No camera was found on this device.');
     case 'NotReadableError':
-      return 'The camera is being used by another app. Close it and try again.';
+      return t('The camera is being used by another app. Close it and try again.');
     default:
-      return 'The camera could not be started.';
+      return t('The camera could not be started.');
   }
 }
 

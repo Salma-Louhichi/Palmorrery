@@ -1,6 +1,7 @@
 import type { Gesture } from '@palmorrery/gesture-engine';
 import type { Verse } from '../audio/Recitation';
 import type { CursorMode } from '../controller/GestureController';
+import { languageTag, t, type Message } from '../i18n';
 import { CAPTION_LANGUAGES, type CaptionLang } from '../i18n/locale';
 import type { Model, ModelEntry, Part } from '../scene/models/types';
 
@@ -10,7 +11,7 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return el as T;
 };
 
-const GESTURE_NAMES: Record<Gesture, string> = {
+const GESTURE_NAMES: Record<Gesture, Message> = {
   none: 'None',
   open: 'Open',
   fist: 'Fist',
@@ -23,13 +24,23 @@ const GESTURE_NAMES: Record<Gesture, string> = {
 export function formatRate(daysPerSecond: number): string {
   const arrow = daysPerSecond < 0 ? '◀◀' : '▶▶';
   const d = Math.abs(daysPerSecond);
-  const [value, unit] =
-    d >= 365.25 ? [d / 365.25, 'years'] : d >= 30.44 ? [d / 30.44, 'months'] : [d, 'days'];
-  return `${arrow} ${value < 10 ? value.toFixed(1) : value.toFixed(0)} ${unit}/s`;
+  const [value, unit]: [number, Message] =
+    d >= 365.25
+      ? [d / 365.25, '{n} years/s']
+      : d >= 30.44
+        ? [d / 30.44, '{n} months/s']
+        : [d, '{n} days/s'];
+  const digits = value < 10 ? 1 : 0;
+  const n = value.toLocaleString(languageTag(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  });
+  return `${arrow} ${t(unit, { n })}`;
 }
 
 /** Short names for the model tabs. */
-const TAB_NAMES: Record<string, string> = {
+const TAB_NAMES: Record<string, Message> = {
   'solar-system': 'Solar System',
   'milky-way': 'Milky Way',
   earth: 'Earth',
@@ -118,7 +129,7 @@ export class Hud {
         b.type = 'button';
         const key = document.createElement('kbd');
         key.textContent = String(i + 1);
-        b.append(key, TAB_NAMES[model.id] ?? model.title);
+        b.append(key, t(TAB_NAMES[model.id] ?? model.title));
         b.addEventListener('click', () => onPick(i));
         return b;
       }),
@@ -142,7 +153,7 @@ export class Hud {
   }
 
   setGesture(g: Gesture): void {
-    this.set('gesture', g, () => (this.gesture.textContent = GESTURE_NAMES[g]));
+    this.set('gesture', g, () => (this.gesture.textContent = t(GESTURE_NAMES[g])));
   }
 
   private dial(key: string, el: HTMLElement, label: HTMLElement, v: number): void {
@@ -164,7 +175,7 @@ export class Hud {
 
   setPlaying(playing: boolean): void {
     this.set('playing', String(playing), () => {
-      this.playButton.textContent = playing ? 'Pause' : 'Play';
+      this.playButton.textContent = playing ? t('Pause') : t('Play');
       this.playButton.setAttribute('aria-pressed', String(playing));
     });
   }
@@ -173,7 +184,7 @@ export class Hud {
   setRecitation(on: boolean, playing: boolean): void {
     this.soundButton.setAttribute('aria-pressed', String(on));
     this.soundButton.classList.toggle('loading', on && !playing);
-    this.soundState.textContent = on ? (playing ? 'On' : 'Loading…') : 'Off';
+    this.soundState.textContent = on ? (playing ? t('On') : t('Loading…')) : t('Off');
   }
 
   setCaptionsOn(on: boolean): void {
@@ -212,7 +223,9 @@ export class Hud {
 
   setTour(active: boolean, step: number, total: number): void {
     this.tourButton.classList.toggle('active', active);
-    this.tourText.textContent = active ? `Stop tour · ${step + 1} of ${total}` : 'Guided tour';
+    this.tourText.textContent = active
+      ? t('Stop tour · {step} of {total}', { step: step + 1, total })
+      : t('Guided tour');
   }
 
   /** Shows the date (UT) in the date field, unless the visitor is typing in it. */
@@ -282,15 +295,17 @@ export class Hud {
   showPart(part: Part | null, cameraOn: boolean): void {
     this.info.replaceChildren();
     // On phones the sheet stays as it is: closed, it just names the part; open it to read more.
-    this.sheetTitle.textContent = part ? part.name : 'About this model';
+    this.sheetTitle.textContent = part ? part.name : t('About this model');
     if (!part) {
       const p = document.createElement('p');
       p.className = 'muted';
       p.textContent = cameraOn
-        ? 'Point at a part to learn about it. Pinch it to pull it out.'
+        ? t('Point at a part to learn about it. Pinch it to pull it out.')
         : this.touch
-          ? 'Tap a part to learn about it and pull it out. Drag to move, pinch to zoom, two fingers to turn.'
-          : 'Click a part to learn about it and pull it out.';
+          ? t(
+              'Tap a part to learn about it and pull it out. Drag to move, pinch to zoom, two fingers to turn.',
+            )
+          : t('Click a part to learn about it and pull it out.');
       this.info.append(p);
       return;
     }

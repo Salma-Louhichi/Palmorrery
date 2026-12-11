@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { t } from '../../i18n';
 import { createCloud, gauss } from '../particles';
-import { collectMaterials, type Model, type Part, type PartInfo } from './types';
+import { collectMaterials, translated, type Model, type Part, type PartText } from './types';
 
 /** Logarithmic spiral: r = R0 * e^(K * theta). Pitch angle about 12°, like the Milky Way's arms. */
 const R0 = 7;
@@ -15,15 +16,13 @@ const BULGE_COLORS = ['#fff4dc', '#ffe1ad', '#ffd08a', '#ffffff'];
 const spiral = (theta: number, phase: number, r = R0 * Math.exp(K * theta)) =>
   new THREE.Vector3(r * Math.cos(theta + phase), 0, r * Math.sin(theta + phase));
 
-interface ArmSpec {
+interface ArmSpec extends PartText {
   id: string;
-  name: string;
   phase: number;
   count: number;
   width: number;
   major: boolean;
   explode: readonly [number, number, number];
-  info: PartInfo;
 }
 
 const ARMS: readonly ArmSpec[] = [
@@ -96,12 +95,12 @@ export function createGalaxy(): Model {
   const explodeDirs: Array<readonly [number, number, number]> = [];
 
   const addPart = (
-    part: Omit<Part, 'object'>,
+    part: Omit<Part, 'object' | keyof PartText> & PartText,
     object: THREE.Object3D,
     explode: readonly [number, number, number],
   ) => {
     spinner.add(object);
-    parts.push({ ...part, object });
+    parts.push({ ...part, ...translated(part), object });
     explodeDirs.push(explode);
   };
 
@@ -334,8 +333,8 @@ export function createGalaxy(): Model {
 
   return {
     id: 'milky-way',
-    title: 'Milky Way',
-    subtitle: 'Our home galaxy, about 100,000 light-years across. Not to scale.',
+    title: t('Milky Way'),
+    subtitle: t('Our home galaxy, about 100,000 light-years across. Not to scale.'),
     root,
     parts,
     ...collectMaterials(root),
