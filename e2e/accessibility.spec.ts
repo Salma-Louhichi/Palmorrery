@@ -42,3 +42,19 @@ test('the trainer and the classroom panels', async ({ page }) => {
   await expect(page.locator('.classroom')).toBeVisible();
   expect(summary(await scan(page))).toEqual([]);
 });
+
+test('each file button in the trainer explains itself', async ({ page }) => {
+  await page.goto('./?mode=mouse&train');
+  const load = page.getByRole('button', { name: 'Load from a file' });
+  const tip = page.locator('#tip-load');
+  await expect(tip).toBeHidden();
+  await load.hover();
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('palmorrery-gestures.json');
+  // Moving to the next one swaps the explanation.
+  await page.getByRole('button', { name: 'Delete all' }).hover();
+  await expect(tip).toBeHidden();
+  await expect(page.locator('#tip-delete')).toBeVisible();
+  // Read out by screen readers too.
+  await expect(load).toHaveAccessibleDescription(/replaces the gestures you have now/);
+});

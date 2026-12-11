@@ -809,7 +809,42 @@ export class TrainerPanel {
       },
       'tg-link danger',
     );
-    return el('div', { className: 'tg-files trainer-files' }, exp, imp, all, file);
+    // What each one does: a bubble on hover or keyboard focus, plain text on touch screens.
+    const explained = (button: HTMLButtonElement, id: string, text: string) => {
+      button.setAttribute('aria-describedby', id);
+      return el(
+        'div',
+        { className: 'tg-file' },
+        button,
+        el('span', { id, className: 'tg-tip' }, text),
+      );
+    };
+    return el(
+      'div',
+      { className: 'tg-files trainer-files' },
+      explained(
+        exp,
+        'tip-save',
+        t(
+          'Downloads your gestures as a small file (.json), to keep a copy or use them on another device. It holds hand positions, never pictures.',
+        ),
+      ),
+      explained(
+        imp,
+        'tip-load',
+        t(
+          'Opens a gesture file you saved from Palmorrery (palmorrery-gestures.json). It replaces the gestures you have now.',
+        ),
+      ),
+      explained(
+        all,
+        'tip-delete',
+        t(
+          'Removes every gesture you taught, from this browser. To keep a copy, save them to a file first.',
+        ),
+      ),
+      file,
+    );
   }
 
   // ---- Learning, saving, deleting ---------------------------------------------------------

@@ -427,6 +427,12 @@ export const fr = {
   'Save to a file': 'Enregistrer dans un fichier',
   'Load from a file': 'Charger un fichier',
   'Delete all': 'Tout supprimer',
+  'Downloads your gestures as a small file (.json), to keep a copy or use them on another device. It holds hand positions, never pictures.':
+    'Télécharge vos gestes dans un petit fichier (.json), pour en garder une copie ou les utiliser sur un autre appareil. Il contient des positions de la main, jamais d’images.',
+  'Opens a gesture file you saved from Palmorrery (palmorrery-gestures.json). It replaces the gestures you have now.':
+    'Ouvre un fichier de gestes enregistré depuis Palmorrery (palmorrery-gestures.json). Il remplace vos gestes actuels.',
+  'Removes every gesture you taught, from this browser. To keep a copy, save them to a file first.':
+    'Supprime de ce navigateur tous les gestes que vous avez créés. Pour en garder une copie, enregistrez-les d’abord dans un fichier.',
   'Delete all the gestures you taught the app?': 'Supprimer tous les gestes que vous avez créés ?',
   'All your gestures were deleted.': 'Tous vos gestes ont été supprimés.',
   '“{name}” is ready. Hold it for half a second: {action}.':

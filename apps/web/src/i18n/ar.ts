@@ -421,6 +421,12 @@ export const ar: Readonly<Record<Message, string>> = {
   'Save to a file': 'حفظ في ملف',
   'Load from a file': 'تحميل من ملف',
   'Delete all': 'حذف الكل',
+  'Downloads your gestures as a small file (.json), to keep a copy or use them on another device. It holds hand positions, never pictures.':
+    'ينزّل حركاتك في ملف صغير (.json) للاحتفاظ بنسخة منها أو لاستخدامها على جهاز آخر. يحتوي على مواضع اليد فقط، ولا يحتوي على صور أبدًا.',
+  'Opens a gesture file you saved from Palmorrery (palmorrery-gestures.json). It replaces the gestures you have now.':
+    'يفتح ملف حركات حفظته من Palmorrery (palmorrery-gestures.json). تحل الحركات التي فيه محل حركاتك الحالية.',
+  'Removes every gesture you taught, from this browser. To keep a copy, save them to a file first.':
+    'يحذف من هذا المتصفح كل الحركات التي علّمتها للتطبيق. للاحتفاظ بنسخة منها، احفظها في ملف أولًا.',
   'Delete all the gestures you taught the app?': 'هل تريد حذف كل الحركات التي علّمتها للتطبيق؟',
   'All your gestures were deleted.': 'حُذفت كل حركاتك.',
   '“{name}” is ready. Hold it for half a second: {action}.':

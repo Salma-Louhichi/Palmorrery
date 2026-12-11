@@ -2572,6 +2572,61 @@ button {
   color: #ffb4a8;
 }
 
+/* As wide as the row and just above it, so the panel's edges never cut it off. */
+.trainer .tg-files {
+  position: relative;
+}
+
+.tg-tip {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 10px;
+  background: #0b1022;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tg-file:hover .tg-tip,
+.tg-file:has(:focus-visible) .tg-tip {
+  visibility: visible;
+}
+
+/* One at a time: the one under the mouse wins over the one with keyboard focus. */
+.tg-files:has(.tg-file:hover) .tg-file:not(:hover) .tg-tip {
+  visibility: hidden;
+}
+
+/* Touch screens have no hover: the explanations are simply there. */
+@media (hover: none) {
+  .trainer .tg-files {
+    display: grid;
+    gap: 12px;
+  }
+
+  .tg-tip {
+    position: static;
+    display: block;
+    margin-top: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    text-align: start;
+    visibility: visible;
+  }
+
+  .tg-files:has(.tg-file:hover) .tg-file:not(:hover) .tg-tip {
+    visibility: visible;
+  }
+}
+
 /* Pick an action: a grid of picture cards. */
 .tg-actions {
   display: grid;
