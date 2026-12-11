@@ -108,39 +108,45 @@ export function pwa(version: () => string): Plugin {
     configResolved(config) {
       base = config.base;
     },
-    generateBundle(_, bundle) {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'manifest.webmanifest',
-        source: `${JSON.stringify(manifest(base), null, 2)}\n`,
-      });
-      const files = Object.keys(bundle).filter(
-        (f) => !f.endsWith('.map') && !f.startsWith('_') && f !== 'version.json',
-      );
-      // Big lazy chunks (TensorFlow) and the fonts only Arabic needs are cached when first used
-      // rather than at install.
-      const small = files.filter((f) => {
-        if (/\/(amiri-arabic|readex-pro)-/.test(f)) return false;
-        const item = bundle[f];
-        const size =
-          item?.type === 'chunk'
-            ? item.code.length
-            : item?.type === 'asset'
-              ? item.source.length
-              : 0;
-        return size < 300_000 || f.startsWith('assets/index-');
-      });
-      const precache = [
-        base,
-        `${base}manifest.webmanifest`,
-        `${base}favicon.svg`,
-        ...small.map((f) => `${base}${f}`),
-      ];
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: serviceWorker(version(), base, precache),
-      });
+    // Last, once Vite has dropped the empty scripts that only imported CSS: one missing file in
+    // the list below and the service worker never installs.
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'manifest.webmanifest',
+          source: `${JSON.stringify(manifest(base), null, 2)}\n`,
+        });
+        const files = Object.keys(bundle).filter(
+          (f) =>
+            !f.endsWith('.map') && !f.startsWith('_') && f !== 'version.json' && f !== 'index.html',
+        );
+        // Big lazy chunks (TensorFlow) and the fonts only Arabic needs are cached when first used
+        // rather than at install.
+        const small = files.filter((f) => {
+          if (/\/(amiri-arabic|readex-pro)-/.test(f)) return false;
+          const item = bundle[f];
+          const size =
+            item?.type === 'chunk'
+              ? item.code.length
+              : item?.type === 'asset'
+                ? item.source.length
+                : 0;
+          return size < 300_000 || f.startsWith('assets/index-');
+        });
+        const precache = [
+          base,
+          `${base}manifest.webmanifest`,
+          `${base}favicon.svg`,
+          ...small.map((f) => `${base}${f}`),
+        ];
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: serviceWorker(version(), base, precache),
+        });
+      },
     },
   };
 }
